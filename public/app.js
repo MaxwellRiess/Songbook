@@ -176,6 +176,7 @@ const TRANSPOSE_MAX = 6;
 await initializeSupabase();
 await loadLibrary();
 await refreshPendingDeleteCount();
+const clipError = consumeClipErrorFromLocation();
 const clippedSong = await consumeClipImportFromLocation();
 let clippedSongSyncFailed = false;
 if (clippedSong) {
@@ -199,6 +200,7 @@ render();
 if (clippedSong) {
   toast(clippedSongSyncFailed ? "Clipped song imported locally. Sync failed." : "Clipped song imported", clippedSongSyncFailed);
 }
+if (clipError) toast(`Couldn't clip that page. ${clipError}`, true);
 registerServiceWorker();
 initFollowMode({
   viewer: elements.viewer,
@@ -244,7 +246,7 @@ initChordExplorer({
 initTuner();
 // A song arriving from the clipper is someone already using Songbook, so the
 // welcome tour waits for a plain visit.
-initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong });
+initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong && !clipError });
 
 async function loadLibrary() {
   state.songs = await getStoredSongs();
@@ -1219,6 +1221,19 @@ async function tryLoadLegacyServerSongs() {
     return Array.isArray(songs) ? songs.map(normalizeSong) : [];
   } catch {
     return [];
+  }
+}
+
+// A clip that failed on the iPhone still opens Songbook, carrying the reason,
+// so the Shortcut needs no branch of its own to show an error.
+function consumeClipErrorFromLocation() {
+  const match = (window.location.hash || "").match(/^#clip-error=(.*)$/);
+  if (!match) return "";
+  history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  try {
+    return decodeURIComponent(match[1]) || "Clip failed.";
+  } catch {
+    return "Clip failed.";
   }
 }
 
