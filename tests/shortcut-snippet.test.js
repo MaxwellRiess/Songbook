@@ -37,9 +37,9 @@ test("hands back an import URL the app decodes into the clipped song", async () 
   const url = await runSnippet(guitarTunaDocument());
 
   assert.equal(typeof url, "string");
-  assert.ok(url.startsWith(`${APP_URL}/#import=`), `unexpected URL: ${url.slice(0, 80)}`);
+  assert.ok(url.startsWith(`${APP_URL}/#import/`), `unexpected URL: ${url.slice(0, 80)}`);
 
-  const song = decodeClipPayload(url.split("#import=")[1]);
+  const song = decodeClipPayload(url.split("#import/")[1]);
   assert.equal(song.title, "Little Musgrave");
   assert.equal(song.key, "Am");
   assert.equal(song.sourceUrl, "https://guitartuna.com/chords/little-musgrave");
@@ -47,11 +47,22 @@ test("hands back an import URL the app decodes into the clipped song", async () 
   assert.equal(song.rawContent, ["[Verse 1]", "   C", "as many in the air"].join("\n"));
 });
 
+// Shortcuts reads text shaped like a query string as a dictionary, and Open
+// URLs then opened only the part before the first "=", dropping the song.
+test("the URL it hands back has no = or & for Shortcuts to split on", async () => {
+  const url = await runSnippet(guitarTunaDocument());
+  assert.doesNotMatch(url, /[=&]/);
+
+  const elsewhere = element({ tag: "BODY", children: [] });
+  elsewhere.location = { href: "https://example.com/songs/1?a=b&c=d" };
+  assert.doesNotMatch(await runSnippet(elsewhere), /[=&]/);
+});
+
 // The app mints the id on the way in, so a payload carrying one would be the
 // snippet deciding something it cannot see the library to decide.
 test("leaves the song id to the app", async () => {
   const url = await runSnippet(guitarTunaDocument());
-  assert.equal(decodeClipPayload(url.split("#import=")[1]).id, undefined);
+  assert.equal(decodeClipPayload(url.split("#import/")[1]).id, undefined);
 });
 
 // The Shortcut is Run JavaScript then Open URLs with no branch, so a failure
@@ -84,7 +95,7 @@ test("defines the readers without clipping when nothing is waiting on a result",
 });
 
 function clipError(url) {
-  const prefix = `${APP_URL}/#clip-error=`;
+  const prefix = `${APP_URL}/#clip-error/`;
   assert.ok(url.startsWith(prefix), `unexpected URL: ${url.slice(0, 80)}`);
   return decodeURIComponent(url.slice(prefix.length));
 }

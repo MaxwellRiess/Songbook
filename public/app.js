@@ -1234,7 +1234,15 @@ async function tryLoadLegacyServerSongs() {
 // A clip that failed on the iPhone still opens Songbook, carrying the reason,
 // so the Shortcut needs no branch of its own to show an error.
 function consumeClipErrorFromLocation() {
-  const match = (window.location.hash || "").match(/^#clip-error=(.*)$/);
+  const hash = window.location.hash || "";
+  // A bare #import is a clip that lost its song on the way: Shortcuts used to
+  // cut the link at "#import=", so a Shortcut added before the fix still does.
+  if (/^#import\/?$/.test(hash)) {
+    history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    return "The song didn't arrive with the link. Add the Clip to Songbook Shortcut again from the iPhone setup page.";
+  }
+  // "/" is what the Shortcut sends; "=" is the older form, kept for old links.
+  const match = hash.match(/^#clip-error[=/](.*)$/);
   if (!match) return "";
   history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
   try {
@@ -1246,7 +1254,7 @@ function consumeClipErrorFromLocation() {
 
 async function consumeClipImportFromLocation() {
   const hash = window.location.hash || "";
-  const match = hash.match(/^#import=([^&]+)/);
+  const match = hash.match(/^#import[=/]([^&]+)/);
   if (!match) return null;
 
   try {

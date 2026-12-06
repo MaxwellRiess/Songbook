@@ -6,8 +6,13 @@
   // decodes the #import= payload on load, saves it and syncs it.
   //
   // The result is always a URL, failure included: a failed clip opens Songbook
-  // on #clip-error=, and the app shows the message. That keeps the Shortcut to
+  // on #clip-error/, and the app shows the message. That keeps the Shortcut to
   // two actions, this one and Open URLs, with no branch to build by hand.
+  //
+  // The URL carries no "=" or "&". Shortcuts reads text shaped like a query
+  // string as a dictionary, and Open URLs then opened only its key: everything
+  // up to "#import", without the song. Base64url without padding never contains
+  // either character, and encodeURIComponent escapes both.
   //
   // Change this to http://127.0.0.1:3000 to clip into a local development copy.
   const SONGBOOK_URL = "https://maxwellriess.github.io/Songbook";
@@ -25,13 +30,13 @@
   Promise.resolve()
     .then(() => globalThis.songbookClipper.extractSong(document))
     .then((song) => {
-      const url = `${base}/#import=${encodeBase64Url(JSON.stringify(song))}`;
+      const url = `${base}/#import/${encodeBase64Url(JSON.stringify(song))}`;
       if (url.length > MAX_URL_LENGTH) {
         throw new Error("This chord sheet is too long to pass through a URL. Clip it with the browser extension instead.");
       }
       completion(url);
     })
-    .catch((error) => completion(`${base}/#clip-error=${encodeURIComponent(error?.message || "Clip failed.")}`));
+    .catch((error) => completion(`${base}/#clip-error/${encodeURIComponent(error?.message || "Clip failed.")}`));
 
   // The app decodes with atob over the same base64url alphabet, so the padding
   // and the two substituted characters have to match what it expects.
