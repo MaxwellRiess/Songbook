@@ -370,8 +370,14 @@ an iPhone setting up is a tap and **Add Shortcut**.
 
 The Shortcut is two actions: **Run JavaScript on Web Page** with the snippet, then
 **Open URLs** on its result. The snippet always returns a URL. A clip that fails
-opens Songbook on `#clip-error=` with the reason, and the app shows it, so there
-is no If branch to build. The page keeps the copy button and the two-step manual
+opens Songbook on `#clip-error/` with the reason, and the app shows it, so there
+is no If branch to build.
+
+The URL never contains `=` or `&`. Shortcuts reads text shaped like a query
+string as a dictionary, and Open URLs then opened only its key, the address up
+to `#import`, without the song. So the song travels as `#import/<base64url>`.
+The app still accepts the older `#import=` form, and a bare `#import` (a
+Shortcut added before the fix) tells the person to add the Shortcut again. The page keeps the copy button and the two-step manual
 build as a fallback.
 
 Then open a chord page in Safari, tap **Share**, and pick the Shortcut. iOS asks
@@ -381,7 +387,7 @@ once per site before it will run the script.
 
 The extension writes the song into the app's IndexedDB from a second tab, which
 needs extension APIs iOS does not have. The Shortcut has only a URL to work with,
-so it uses the `#import=` fragment the app already reads on load: the song is
+so it uses the `#import/` fragment the app reads on load: the song is
 JSON, base64url encoded, and the app decodes it, saves it, syncs it and strips the
 fragment back off the URL. A fragment never leaves the browser, so the song does
 not travel over the network on the way in.
