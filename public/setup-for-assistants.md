@@ -110,10 +110,11 @@ You cannot do this part for them, because it happens on their phone. Tell them:
 1. On the iPhone, open https://maxwellriess.github.io/Songbook/shortcut/ in
    **Safari**. Sending the link to themselves in a message or email is the
    easiest way to get it there.
-2. Tap **Add "Clip to Songbook"**. If Safari asks to download the file, tap
-   **Download**, then open it from the downloads arrow in the address bar.
-3. In Shortcuts, tap **Add Shortcut**.
-4. To clip: open a song in Safari, tap **Share**, then **Clip to Songbook**, and
+2. Tap **Download "Clip to Songbook"**, then **Download** when Safari asks.
+3. Tap the downloads arrow at the left of the address bar, then the file. (It is
+   also in the Files app, under Downloads.)
+4. In Shortcuts, tap **Add Shortcut**.
+5. To clip: open a song in Safari, tap **Share**, then **Clip to Songbook**, and
    tap **Allow** the first time on each site.
 
 The setup page has a fallback for building the Shortcut by hand if the button

@@ -365,8 +365,10 @@ Shortcut instead, through the Shortcuts action **Run JavaScript on Web Page**.
 
 The setup page is at
 [`/shortcut/`](https://maxwellriess.github.io/Songbook/shortcut/). Its main button
-installs a ready-made Shortcut, `public/shortcut/Clip to Songbook.shortcut`, so on
-an iPhone setting up is a tap and **Add Shortcut**.
+downloads a ready-made Shortcut, `public/shortcut/Clip to Songbook.shortcut`. On an
+iPhone, the person opens the download and taps **Add Shortcut**. The link carries a
+`download` attribute: without it, iOS Safari showed the signed file as a page of
+unreadable text instead of saving it.
 
 The Shortcut is one action: **Run JavaScript on Web Page** with the snippet. The
 snippet sends the Safari tab to Songbook itself, on `#import/<base64url>`. A clip

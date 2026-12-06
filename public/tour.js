@@ -38,7 +38,7 @@ const STEPS = [
     title: "Clip songs on an iPhone",
     body: `
       <p>iPhones can't run browser extensions, so a Shortcut does the same job from Safari's <strong>Share</strong> button.</p>
-      <p>Open the link below in Safari on your iPhone and tap <strong>Add Shortcut</strong>. After that, open a song in Safari, tap <strong>Share</strong>, then <strong>Clip to Songbook</strong>.</p>`,
+      <p>Open the link below in Safari on your iPhone and follow its steps to add the Shortcut. After that, open a song in Safari, tap <strong>Share</strong>, then <strong>Clip to Songbook</strong>.</p>`,
     link: { href: "shortcut/", label: "Add the iPhone Shortcut" }
   },
   {
