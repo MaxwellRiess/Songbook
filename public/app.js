@@ -37,6 +37,8 @@ import { initTuner } from "./tuner.js";
 import { ReharmonizationDrafts } from "./reharmonize.js";
 import { transposeChord } from "./chord-utils.js";
 import { decodeClipPayload } from "./clip-import.js";
+import { DEFAULT_SYNC_SERVER } from "./sync-config.js";
+import { initTour, startTour } from "./tour.js";
 
 const reharmonizationDrafts = new ReharmonizationDrafts();
 
@@ -62,6 +64,9 @@ const state = {
   supabaseClient: null,
   supabaseUser: null,
   supabaseConfig: null,
+  supabaseConfigSource: "",
+  supabaseUnsubscribe: null,
+  syncDialogEditingServer: false,
   syncBusy: false,
   lastSyncedAt: "",
   pendingDeleteCount: 0,
@@ -128,12 +133,25 @@ const elements = {
   tagsInput: document.querySelector("#tagsInput"),
   contentInput: document.querySelector("#contentInput"),
   syncDialog: document.querySelector("#syncDialog"),
-  syncForm: document.querySelector("#syncForm"),
+  syncIntro: document.querySelector("#syncIntro"),
+  syncProgress: document.querySelector("#syncProgress"),
+  syncSteps: document.querySelectorAll("[data-sync-step]"),
+  syncServerForm: document.querySelector("#syncServerForm"),
+  syncEmailForm: document.querySelector("#syncEmailForm"),
+  syncCodeForm: document.querySelector("#syncCodeForm"),
+  syncCodeHelp: document.querySelector("#syncCodeHelp"),
+  syncSignedInEmail: document.querySelector("#syncSignedInEmail"),
+  syncServerSummary: document.querySelector("#syncServerSummary"),
+  changeServerButton: document.querySelector("#changeServerButton"),
+  useDefaultServerButton: document.querySelector("#useDefaultServerButton"),
+  cancelServerButton: document.querySelector("#cancelServerButton"),
+  changeEmailButton: document.querySelector("#changeEmailButton"),
+  resendCodeButton: document.querySelector("#resendCodeButton"),
+  dialogSyncNowButton: document.querySelector("#dialogSyncNowButton"),
   closeSyncDialogButton: document.querySelector("#closeSyncDialogButton"),
   supabaseUrlInput: document.querySelector("#supabaseUrlInput"),
   supabaseApiKeyInput: document.querySelector("#supabaseApiKeyInput"),
   syncDialogStatus: document.querySelector("#syncDialogStatus"),
-  sendMagicLinkButton: document.querySelector("#sendMagicLinkButton"),
   syncEmailInput: document.querySelector("#syncEmailInput"),
   syncCodeInput: document.querySelector("#syncCodeInput"),
   sendMagicLinkButton: document.querySelector("#sendMagicLinkButton"),
@@ -143,6 +161,9 @@ const elements = {
 };
 
 const SUPABASE_CONFIG_KEY = "songbook.supabase.config";
+const PENDING_SIGN_IN_KEY = "songbook.sync.pendingSignIn";
+// Supabase's emailed codes expire after an hour by default.
+const PENDING_SIGN_IN_TTL_MS = 60 * 60 * 1000;
 const SIDEBAR_COLLAPSED_KEY = "songbook.sidebar.collapsed";
 const AUTOSCROLL_MIN_SPEED = 8;
 const AUTOSCROLL_MAX_SPEED = 100;
@@ -221,6 +242,9 @@ initChordExplorer({
   getSongChords: () => collectSongChords(getDraftSong(), state.transpose)
 });
 initTuner();
+// A song arriving from the clipper is someone already using Songbook, so the
+// welcome tour waits for a plain visit.
+initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong });
 
 async function loadLibrary() {
   state.songs = await getStoredSongs();
@@ -301,8 +325,38 @@ function bindEvents() {
   elements.importBackupButton.addEventListener("click", () => elements.backupFileInput.click());
   elements.backupFileInput.addEventListener("change", importLibraryBackup);
   elements.closeSyncDialogButton.addEventListener("click", () => elements.syncDialog.close());
-  elements.sendMagicLinkButton.addEventListener("click", sendMagicLink);
-  elements.verifyCodeButton.addEventListener("click", verifyMagicCode);
+  elements.syncServerForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await saveSupabaseSettings();
+  });
+  elements.syncEmailForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await sendMagicLink();
+  });
+  elements.syncCodeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    await verifyMagicCode();
+  });
+  elements.resendCodeButton.addEventListener("click", () => sendMagicLink({ email: readPendingSignIn()?.email }));
+  elements.changeEmailButton.addEventListener("click", () => {
+    clearPendingSignIn();
+    setSyncDialogStatus("");
+    renderSyncDialog();
+    elements.syncEmailInput.focus();
+  });
+  elements.changeServerButton.addEventListener("click", () => {
+    state.syncDialogEditingServer = true;
+    setSyncDialogStatus("");
+    renderSyncDialog();
+    elements.supabaseUrlInput.focus();
+  });
+  elements.cancelServerButton.addEventListener("click", () => {
+    state.syncDialogEditingServer = false;
+    setSyncDialogStatus("");
+    renderSyncDialog();
+  });
+  elements.useDefaultServerButton.addEventListener("click", useDefaultSyncServer);
+  elements.dialogSyncNowButton.addEventListener("click", syncWithSupabase);
   elements.signOutButton.addEventListener("click", signOutOfSupabase);
   elements.closeDialogButton.addEventListener("click", () => elements.dialog.close());
   elements.cancelButton.addEventListener("click", () => elements.dialog.close());
@@ -368,11 +422,6 @@ function bindEvents() {
   elements.songForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     await saveSongFromDialog();
-  });
-
-  elements.syncForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    await saveSupabaseSettings();
   });
 
   window.addEventListener("songbook:clip-imported", async (event) => {
@@ -893,8 +942,12 @@ function renderSelectedSong() {
     elements.songMeta.replaceChildren();
     elements.viewer.className = "viewer empty-state";
     const emptyMessage = document.createElement("p");
-    emptyMessage.textContent = "Use the clipper or create a song manually.";
-    elements.viewer.replaceChildren(emptyMessage);
+    emptyMessage.textContent = "Tap + in the library to add a song, or clip one from Ultimate Guitar or GuitarTuna.";
+    const tourButton = document.createElement("button");
+    tourButton.type = "button";
+    tourButton.textContent = "Show me how";
+    tourButton.addEventListener("click", startTour);
+    elements.viewer.replaceChildren(emptyMessage, tourButton);
     return;
   }
 
@@ -1195,88 +1248,216 @@ function registerServiceWorker() {
 }
 
 async function initializeSupabase() {
-  state.supabaseConfig = readSupabaseConfig();
-  if (!state.supabaseConfig) {
+  const { config, source } = readSupabaseConfig();
+  if (!config) {
     updateSyncStatus();
     return;
   }
 
-  if (!window.supabase?.createClient) {
-    updateSyncStatus("Supabase library unavailable");
-    return;
-  }
-
-  state.supabaseClient = window.supabase.createClient(state.supabaseConfig.url, state.supabaseConfig.apiKey);
-  const { data, error } = await state.supabaseClient.auth.getSession();
-  if (error) {
-    updateSyncStatus(error.message);
-    return;
-  }
-
-  state.supabaseUser = data.session?.user || null;
-  state.supabaseClient.auth.onAuthStateChange(async (_event, session) => {
-    state.supabaseUser = session?.user || null;
-    updateSyncStatus();
-    if (state.supabaseUser) await syncWithSupabase();
-  });
-  updateSyncStatus();
+  const { error } = await connectSupabase(config, source);
+  if (error) updateSyncStatus(error.message);
 }
 
-// Settings saved before Supabase renamed the anon key still carry `anonKey`.
+/* Creates the client and listens for sign-in on it. Every client gets its own
+   listener: one created when settings are saved for the first time would
+   otherwise sign in without anything noticing, so nothing synced until the
+   page was reloaded. */
+async function connectSupabase(config, source) {
+  state.supabaseUnsubscribe?.();
+  state.supabaseUnsubscribe = null;
+  state.supabaseConfig = config;
+  state.supabaseConfigSource = source;
+  state.supabaseClient = null;
+  state.supabaseUser = null;
+
+  if (!window.supabase?.createClient) {
+    updateSyncStatus("Sync unavailable offline");
+    return { error: new Error("The sync library did not load. Check your connection and reload.") };
+  }
+
+  const client = window.supabase.createClient(config.url, config.apiKey);
+  state.supabaseClient = client;
+  const { data, error } = await client.auth.getSession();
+  if (error) return { error };
+
+  state.supabaseUser = data.session?.user || null;
+  const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+    if (client !== state.supabaseClient) return;
+    state.supabaseUser = session?.user || null;
+    if (state.supabaseUser) clearPendingSignIn();
+    updateSyncStatus();
+    renderSyncDialog();
+    // INITIAL_SESSION is opening the app signed in; SIGNED_IN is a fresh
+    // sign-in, or coming back to the tab. Supabase awaits these callbacks, so
+    // the sync is queued to run after this one returns.
+    if (state.supabaseUser && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) setTimeout(syncWithSupabase, 0);
+  });
+  state.supabaseUnsubscribe = () => listener?.subscription?.unsubscribe();
+  updateSyncStatus();
+  return { error: null };
+}
+
+function hasDefaultSyncServer() {
+  return Boolean(DEFAULT_SYNC_SERVER.url && DEFAULT_SYNC_SERVER.apiKey);
+}
+
+// A server saved on this device wins over the built-in one. Settings saved
+// before Supabase renamed the anon key still carry `anonKey`.
 function readSupabaseConfig() {
   try {
     const stored = JSON.parse(localStorage.getItem(SUPABASE_CONFIG_KEY) || "null");
     const apiKey = stored?.apiKey || stored?.anonKey;
-    if (!stored?.url || !apiKey) return null;
-    return { url: stored.url, apiKey };
+    if (stored?.url && apiKey) return { config: { url: stored.url, apiKey }, source: "custom" };
+  } catch {
+    // Fall through to the built-in server.
+  }
+  if (hasDefaultSyncServer()) {
+    return { config: { url: DEFAULT_SYNC_SERVER.url.replace(/\/+$/, ""), apiKey: DEFAULT_SYNC_SERVER.apiKey }, source: "default" };
+  }
+  return { config: null, source: "" };
+}
+
+function readPendingSignIn() {
+  try {
+    const pending = JSON.parse(localStorage.getItem(PENDING_SIGN_IN_KEY) || "null");
+    if (!pending?.email || Date.now() - pending.sentAt > PENDING_SIGN_IN_TTL_MS) return null;
+    if (pending.url !== state.supabaseConfig?.url) return null;
+    return pending;
   } catch {
     return null;
   }
 }
 
-function openSyncDialog() {
-  setSyncDialogStatus("");
-  elements.supabaseUrlInput.value = state.supabaseConfig?.url || "";
-  elements.supabaseApiKeyInput.value = state.supabaseConfig?.apiKey || "";
-  elements.syncDialog.showModal();
+// Kept in storage rather than in memory: on a phone, switching to the mail app
+// to read the code can unload the page, and coming back should land on the
+// code box rather than at the start again.
+function savePendingSignIn(email) {
+  localStorage.setItem(PENDING_SIGN_IN_KEY, JSON.stringify({ email, sentAt: Date.now(), url: state.supabaseConfig?.url }));
 }
 
-async function saveSupabaseSettings({ closeDialog = true } = {}) {
+function clearPendingSignIn() {
+  localStorage.removeItem(PENDING_SIGN_IN_KEY);
+}
+
+function currentSyncStep() {
+  if (state.syncDialogEditingServer || !state.supabaseConfig) return "server";
+  if (state.supabaseUser) return "signed-in";
+  if (readPendingSignIn()) return "code";
+  return "email";
+}
+
+function renderSyncDialog() {
+  if (!elements.syncDialog) return;
+  const step = currentSyncStep();
+  for (const panel of elements.syncSteps) panel.hidden = panel.dataset.syncStep !== step;
+
+  // The server step only counts as a step for people who have to do it.
+  const steps = [
+    ...(hasDefaultSyncServer() ? [] : [["server", "Connect"]]),
+    ["email", "Email"],
+    ["code", "Code"]
+  ];
+  const position = step === "signed-in" ? steps.length : steps.findIndex(([name]) => name === step);
+  elements.syncProgress.replaceChildren(...steps.map(([name, label], index) => {
+    const item = document.createElement("li");
+    item.textContent = label;
+    if (index < position) item.className = "is-done";
+    if (index === position) {
+      item.className = "is-current";
+      item.setAttribute("aria-current", "step");
+    }
+    return item;
+  }));
+  elements.syncProgress.hidden = step === "signed-in" || (step === "server" && Boolean(state.supabaseConfig));
+  elements.syncIntro.hidden = step === "signed-in";
+
+  const pending = readPendingSignIn();
+  if (step === "code" && pending) {
+    elements.syncCodeHelp.textContent = `We emailed a code to ${pending.email}. It can take a minute to arrive, and may land in spam. Type it here to finish signing in.`;
+  }
+  if (step === "signed-in") {
+    elements.syncSignedInEmail.textContent = state.supabaseUser?.email || "your email";
+  }
+  if (step === "server") {
+    elements.supabaseUrlInput.value = state.supabaseConfigSource === "custom" ? state.supabaseConfig?.url || "" : "";
+    elements.supabaseApiKeyInput.value = state.supabaseConfigSource === "custom" ? state.supabaseConfig?.apiKey || "" : "";
+    elements.useDefaultServerButton.hidden = !hasDefaultSyncServer() || state.supabaseConfigSource !== "custom";
+    elements.cancelServerButton.hidden = !state.supabaseConfig;
+  }
+
+  const serverHost = syncServerHost();
+  elements.syncServerSummary.textContent = state.supabaseConfigSource === "default"
+    ? "Syncing through Songbook's server."
+    : serverHost ? `Syncing through ${serverHost}.` : "";
+  elements.changeServerButton.textContent = state.supabaseConfigSource === "default" ? "Use your own" : "Change";
+  elements.changeServerButton.parentElement.hidden = step === "server" || !state.supabaseConfig || Boolean(state.supabaseUser);
+}
+
+function syncServerHost() {
+  try {
+    return state.supabaseConfig ? new URL(state.supabaseConfig.url).host : "";
+  } catch {
+    return state.supabaseConfig?.url || "";
+  }
+}
+
+function openSyncDialog() {
+  state.syncDialogEditingServer = false;
+  setSyncDialogStatus("");
+  elements.syncCodeInput.value = "";
+  if (!elements.syncEmailInput.value) elements.syncEmailInput.value = readPendingSignIn()?.email || "";
+  renderSyncDialog();
+  elements.syncDialog.showModal();
+  const step = currentSyncStep();
+  if (step === "email") elements.syncEmailInput.focus();
+  if (step === "code") elements.syncCodeInput.focus();
+}
+
+async function saveSupabaseSettings() {
   const url = elements.supabaseUrlInput.value.trim().replace(/\/+$/, "");
   const apiKey = elements.supabaseApiKeyInput.value.trim();
   if (!url || !apiKey) {
-    toast("Supabase URL and publishable key are required.", true);
+    setSyncDialogStatus("Paste both the project URL and the publishable key.", true);
+    return;
+  }
+
+  try {
+    new URL(url);
+  } catch {
+    setSyncDialogStatus("The project URL should look like https://your-project.supabase.co", true);
     return;
   }
 
   // A secret key bypasses Row Level Security, and anything stored here is
   // readable by anyone using this browser, so refuse it outright.
   if (looksLikeSecretKey(apiKey)) {
-    toast("That is a secret key. Use the publishable key, which is safe in a browser.", true);
+    setSyncDialogStatus("That is a secret key. Use the publishable key, which is safe in a browser.", true);
     return;
   }
 
   localStorage.setItem(SUPABASE_CONFIG_KEY, JSON.stringify({ url, apiKey }));
-  state.supabaseConfig = { url, apiKey };
-  state.supabaseClient = window.supabase?.createClient(url, apiKey) || null;
-  state.supabaseUser = null;
-  if (closeDialog) elements.syncDialog.close();
-  updateSyncStatus();
-
-  if (!state.supabaseClient) {
-    toast("Supabase library is not loaded.", true);
-    return;
-  }
-
-  const { data, error } = await state.supabaseClient.auth.getSession();
+  clearPendingSignIn();
+  state.syncDialogEditingServer = false;
+  const { error } = await connectSupabase({ url, apiKey }, "custom");
   if (error) {
-    toast(error.message, true);
+    setSyncDialogStatus(error.message, true);
+    renderSyncDialog();
     return;
   }
 
-  state.supabaseUser = data.session?.user || null;
-  updateSyncStatus();
-  toast("Saved Supabase settings");
+  setSyncDialogStatus(state.supabaseUser ? "" : "Connected. Now sign in with your email.");
+  renderSyncDialog();
+  if (currentSyncStep() === "email") elements.syncEmailInput.focus();
+}
+
+async function useDefaultSyncServer() {
+  localStorage.removeItem(SUPABASE_CONFIG_KEY);
+  clearPendingSignIn();
+  state.syncDialogEditingServer = false;
+  const { config, source } = readSupabaseConfig();
+  const { error } = await connectSupabase(config, source);
+  setSyncDialogStatus(error ? error.message : "", Boolean(error));
+  renderSyncDialog();
 }
 
 // Covers both the `sb_secret_...` keys and the legacy service_role JWTs.
@@ -1293,86 +1474,107 @@ function looksLikeSecretKey(key) {
   }
 }
 
-async function sendMagicLink() {
+async function sendMagicLink({ email = elements.syncEmailInput.value.trim() } = {}) {
   if (!state.supabaseClient) {
-    await saveSupabaseSettings({ closeDialog: false });
-  }
-  if (!state.supabaseClient) {
-    setSyncDialogStatus("Save your Supabase URL and publishable key first.", true);
+    setSyncDialogStatus("Connect a sync server first.", true);
     return;
   }
 
-  const email = elements.syncEmailInput.value.trim();
   if (!email) {
-    setSyncDialogStatus("Enter an email address.", true);
+    setSyncDialogStatus("Enter your email address.", true);
+    elements.syncEmailInput.focus();
     return;
   }
 
   // Sending twice in quick succession trips Supabase's email rate limit, so the
-  // button stays disabled until the request comes back.
+  // buttons stay disabled until the request comes back.
   elements.sendMagicLinkButton.disabled = true;
+  elements.resendCodeButton.disabled = true;
   setSyncDialogStatus(`Sending a code to ${email}...`);
 
   try {
     const { error } = await state.supabaseClient.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.href }
+      options: { emailRedirectTo: window.location.href.split("#")[0] }
     });
     if (error) {
-      setSyncDialogStatus(error.message, true);
-      toast(error.message, true);
+      setSyncDialogStatus(describeAuthError(error), true);
       return;
     }
 
-    setSyncDialogStatus(`Code sent to ${email}. Check your inbox and spam folder, then enter the 6-digit code below.`);
-    toast("Code sent");
+    savePendingSignIn(email);
+    elements.syncCodeInput.value = "";
+    setSyncDialogStatus("");
+    renderSyncDialog();
+    elements.syncCodeInput.focus();
   } catch (error) {
-    setSyncDialogStatus(error.message || "Could not reach Supabase.", true);
+    setSyncDialogStatus(error.message || "Could not reach the sync server.", true);
   } finally {
     elements.sendMagicLinkButton.disabled = false;
+    elements.resendCodeButton.disabled = false;
   }
 }
 
 async function verifyMagicCode() {
-  if (!state.supabaseClient) {
-    setSyncDialogStatus("Save your Supabase settings first.", true);
+  const pending = readPendingSignIn();
+  if (!state.supabaseClient || !pending) {
+    setSyncDialogStatus("Ask for a new code first.", true);
+    renderSyncDialog();
     return;
   }
 
-  const email = elements.syncEmailInput.value.trim();
-  const token = elements.syncCodeInput.value.trim();
-  if (!email || !token) {
-    setSyncDialogStatus("Enter your email and the code from the email.", true);
+  const token = elements.syncCodeInput.value.replace(/\s+/g, "");
+  if (!token) {
+    setSyncDialogStatus("Type the code from the email.", true);
+    elements.syncCodeInput.focus();
     return;
   }
 
+  elements.verifyCodeButton.disabled = true;
   setSyncDialogStatus("Checking the code...");
 
-  // Verifying the code creates the session directly in this context, so an
-  // installed PWA signs in without depending on the email link opening here.
-  const { error } = await state.supabaseClient.auth.verifyOtp({ email, token, type: "email" });
-  if (error) {
-    setSyncDialogStatus(error.message, true);
-    toast(error.message, true);
-    return;
-  }
+  try {
+    // Verifying the code creates the session directly in this context, so an
+    // installed PWA signs in without depending on the email link opening here.
+    const { error } = await state.supabaseClient.auth.verifyOtp({ email: pending.email, token, type: "email" });
+    if (error) {
+      setSyncDialogStatus(describeAuthError(error), true);
+      return;
+    }
 
-  elements.syncCodeInput.value = "";
-  setSyncDialogStatus(`Signed in as ${email}. Syncing your library.`);
-  // onAuthStateChange picks up the new session and triggers the sync.
-  toast("Signed in");
+    elements.syncCodeInput.value = "";
+    clearPendingSignIn();
+    setSyncDialogStatus("Signed in. Syncing your library now.");
+    renderSyncDialog();
+    toast("Signed in");
+  } finally {
+    elements.verifyCodeButton.disabled = false;
+  }
+}
+
+// Supabase's own wording names its internals ("Token has expired or is
+// invalid", "For security purposes..."), so the common ones are put plainly.
+function describeAuthError(error) {
+  const message = error?.message || "";
+  if (/expired|invalid/i.test(message)) return "That code didn't work. It may have a typo, or it may have expired. Check it, or send a new code.";
+  if (/rate limit|security purposes|only request this/i.test(message)) return "Too many codes asked for in a short time. Wait a minute, then try again.";
+  if (/signups not allowed/i.test(message)) return "This sync server isn't accepting new accounts. Ask whoever runs it to turn on sign-ups.";
+  if (/fetch|network/i.test(message)) return "Could not reach the sync server. Check your connection and try again.";
+  return message || "Something went wrong. Try again.";
 }
 
 async function signOutOfSupabase() {
   if (!state.supabaseClient) return;
   const { error } = await state.supabaseClient.auth.signOut();
   if (error) {
-    toast(error.message, true);
+    setSyncDialogStatus(error.message, true);
     return;
   }
   state.supabaseUser = null;
+  state.lastSyncedAt = "";
   updateSyncStatus();
-  toast("Signed out");
+  setSyncDialogStatus("Signed out. Your songs are still on this device.");
+  renderSyncDialog();
 }
 
 async function syncWithSupabase() {
@@ -1419,9 +1621,13 @@ async function syncWithSupabase() {
     state.syncConflictCount = conflicts.length;
     await refreshPendingDeleteCount();
     updateSyncStatus("Synced");
+    if (elements.syncDialog.open && currentSyncStep() === "signed-in") {
+      setSyncDialogStatus(`Up to date: ${mergedSongs.length} song${mergedSongs.length === 1 ? "" : "s"} synced.`);
+    }
     render();
   } catch (error) {
-    updateSyncStatus(error.message || "Sync failed");
+    updateSyncStatus("Sync failed");
+    if (elements.syncDialog.open) setSyncDialogStatus(error.message || "Sync failed", true);
     toast(error.message || "Sync failed", true);
   } finally {
     state.syncBusy = false;
@@ -1492,25 +1698,31 @@ async function refreshPendingDeleteCount() {
 }
 
 function updateSyncStatus(message = "") {
+  const signedIn = Boolean(state.supabaseUser);
+  elements.syncSettingsButton.textContent = signedIn ? "Account" : state.supabaseConfig ? "Sign in" : "Set up sync";
+  elements.syncSettingsButton.classList.toggle("primary-button", !signedIn);
+  elements.syncNowButton.hidden = !signedIn;
+  elements.syncNowButton.disabled = !canUseSupabase() || state.syncBusy;
+  elements.syncSettingsButton.closest(".sync-actions")?.classList.toggle("is-single", !signedIn);
+  if (elements.dialogSyncNowButton) elements.dialogSyncNowButton.disabled = !canUseSupabase() || state.syncBusy;
+
   if (!state.supabaseConfig) {
-    elements.syncStatus.textContent = "Local only";
+    elements.syncStatus.textContent = "Not set up";
     elements.syncDetails.textContent = state.pendingDeleteCount
       ? `${state.pendingDeleteCount} deletion${state.pendingDeleteCount === 1 ? "" : "s"} will sync after sign-in.`
-      : "Changes stay on this device.";
-    elements.syncNowButton.disabled = true;
+      : "Your songs are saved on this device only.";
     return;
   }
 
   if (message) {
     elements.syncStatus.textContent = message;
-  } else if (state.supabaseUser) {
+  } else if (signedIn) {
     elements.syncStatus.textContent = state.syncBusy ? "Syncing" : "Signed in";
   } else {
     elements.syncStatus.textContent = "Not signed in";
   }
 
   elements.syncDetails.textContent = buildSyncDetails();
-  elements.syncNowButton.disabled = !canUseSupabase() || state.syncBusy;
 }
 
 function buildSyncDetails() {
@@ -1520,7 +1732,7 @@ function buildSyncDetails() {
   } else if (state.supabaseUser) {
     parts.push("Ready to sync");
   } else {
-    parts.push("Sign in to sync across devices");
+    parts.push("Sign in to get your songs on your other devices");
   }
 
   if (state.pendingDeleteCount) {

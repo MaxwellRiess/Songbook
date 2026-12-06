@@ -1,4 +1,4 @@
-const CACHE_NAME = "songbook-v29";
+const CACHE_NAME = "songbook-v30";
 const APP_SHELL = [
   "./",
   "index.html",
@@ -23,6 +23,8 @@ const APP_SHELL = [
   "song-renderer.js",
   "song-sync.js",
   "tuner.js",
+  "tour.js",
+  "sync-config.js",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",
