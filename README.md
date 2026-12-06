@@ -365,10 +365,25 @@ Shortcut instead, through the Shortcuts action **Run JavaScript on Web Page**.
 
 The setup page is at
 [`/shortcut/`](https://maxwellriess.github.io/Songbook/shortcut/). Its main button
-downloads a ready-made Shortcut, `public/shortcut/Clip to Songbook.shortcut`. On an
-iPhone, the person opens the download and taps **Add Shortcut**. The link carries a
-`download` attribute: without it, iOS Safari showed the signed file as a page of
-unreadable text instead of saving it.
+is an iCloud link to the Shortcut. On an iPhone, tapping it opens Shortcuts on the
+**Add Shortcut** screen.
+
+The page also offers `public/shortcut/Clip to Songbook.shortcut`, a signed file
+built on a Mac, for AirDrop. It can't be the main button: Safari and the Files
+app on an iPhone show a `.shortcut` file from a web page as text, and Shortcuts
+has no way to import one itself.
+
+`public/shortcut/icloud-link.json` records the iCloud link and the hash of the
+snippet it holds. A test fails when the snippet changes and the link still holds
+the old one. To share a new link after changing the snippet:
+
+1. Run `npm run build:shortcut` on a Mac.
+2. AirDrop `public/shortcut/Clip to Songbook.shortcut` to an iPhone and add it,
+   replacing the old copy.
+3. In Shortcuts, press and hold it, then tap **Share** and **Copy iCloud Link**.
+4. Put the new link in `icloud-link.json` and the install button in
+   `public/shortcut/index.html`, and copy `clip-to-songbook.sha256` into
+   `snippetSha256`.
 
 The Shortcut is one action: **Run JavaScript on Web Page** with the snippet. The
 snippet sends the Safari tab to Songbook itself, on `#import/<base64url>`. A clip

@@ -116,14 +116,12 @@ details .card { margin: .6rem 0 .2rem; }
 
   <h2>1. Add the Shortcut</h2>
   <div class="card">
-    <!-- download makes Safari save the file. Without it, Safari on an iPhone
-         showed the signed file as a page of unreadable text. -->
-    <a class="install" href="Clip%20to%20Songbook.shortcut" download="Clip to Songbook.shortcut">Download “Clip to Songbook”</a>
-    <ol class="status">
-      <li>Open this page in <strong>Safari on your iPhone</strong> and tap the button. When Safari asks, tap <strong>Download</strong>.</li>
-      <li>Tap the downloads arrow at the left of the address bar, then tap <strong>Clip to Songbook</strong>. You can also find it in the <strong>Files</strong> app, under <strong>Downloads</strong>.</li>
-      <li>Shortcuts opens and shows the Shortcut. Tap <strong>Add Shortcut</strong>.</li>
-    </ol>
+    <!-- An iCloud link opens Shortcuts on its Add Shortcut screen. A .shortcut
+         file from a web page does not: Safari and Files on an iPhone show it as
+         text. icloud-link.json records the link and the script it holds. -->
+    <a class="install" href="https://www.icloud.com/shortcuts/0e1a3cb1a84f47438a877ceabba838d2">Add “Clip to Songbook”</a>
+    <p class="status">Open this page in <strong>Safari on your iPhone</strong> and tap the button. Shortcuts opens and shows the Shortcut: tap <strong>Add Shortcut</strong>.</p>
+    <p class="status">On a Mac, you can <a href="Clip%20to%20Songbook.shortcut" download="Clip to Songbook.shortcut">download the Shortcut file</a> and AirDrop it to your iPhone instead.</p>
   </div>
 
   <h2>2. Clip a song</h2>
