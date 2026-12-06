@@ -173,22 +173,16 @@ const FONT_SIZE_MAX = 24;
 const TRANSPOSE_MIN = -6;
 const TRANSPOSE_MAX = 6;
 
-await initializeSupabase();
-await loadLibrary();
-await refreshPendingDeleteCount();
+/* A clip arriving in the URL is saved before anything touches the network.
+   Connecting to sync used to come first, and on a phone that check can stall
+   or fail; everything after it waited, so the clip was never imported and the
+   page sat there with #import= still in the address bar. */
 const clipError = consumeClipErrorFromLocation();
 const clippedSong = await consumeClipImportFromLocation();
-let clippedSongSyncFailed = false;
-if (clippedSong) {
-  state.songs = await getStoredSongs();
-  state.selectedId = clippedSong.id;
-  try {
-    await syncSongToSupabase(clippedSong);
-  } catch (error) {
-    clippedSongSyncFailed = true;
-    updateSyncStatus(error.message || "Sync failed");
-  }
-}
+({ config: state.supabaseConfig, source: state.supabaseConfigSource } = readSupabaseConfig());
+await loadLibrary();
+if (clippedSong) state.selectedId = clippedSong.id;
+await refreshPendingDeleteCount();
 restoreSidebarState();
 elements.modeSelect.value = document.documentElement.dataset.mode;
 showColourChoice();
@@ -197,10 +191,10 @@ updateTransposeDisplay();
 updateFontSizeDisplay();
 updateAutoscrollControls();
 render();
-if (clippedSong) {
-  toast(clippedSongSyncFailed ? "Clipped song imported locally. Sync failed." : "Clipped song imported", clippedSongSyncFailed);
-}
+if (clippedSong) toast("Clipped song imported");
 if (clipError) toast(`Couldn't clip that page. ${clipError}`, true);
+// Sync never holds up the library: it connects once the page is usable.
+startSync(clippedSong);
 registerServiceWorker();
 initFollowMode({
   viewer: elements.viewer,
@@ -1273,6 +1267,23 @@ function registerServiceWorker() {
   navigator.serviceWorker.register("sw.js").catch((error) => {
     console.warn("Service worker registration failed", error);
   });
+}
+
+async function startSync(clippedSong) {
+  try {
+    await initializeSupabase();
+  } catch (error) {
+    console.error(error);
+    updateSyncStatus("Sync unavailable");
+    return;
+  }
+  if (!clippedSong) return;
+  try {
+    await syncSongToSupabase(clippedSong);
+  } catch (error) {
+    updateSyncStatus(error.message || "Sync failed");
+    toast("Clipped song saved on this device. Sync failed.", true);
+  }
 }
 
 async function initializeSupabase() {
