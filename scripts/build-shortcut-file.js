@@ -8,8 +8,9 @@ import { argv, platform } from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { OUTPUT_FILE as SNIPPET_FILE } from "./build-shortcut.js";
 
-/* Builds the ready-made iPhone Shortcut that the setup page offers to install,
-   so nobody has to assemble the actions by hand.
+/* Builds the ready-made iPhone Shortcut, so nobody has to assemble it by hand.
+   The setup page offers it for AirDrop, and its main button is an iCloud link
+   shared from a copy of this file (see public/shortcut/icloud-link.json).
 
    It is one action: Run JavaScript on Web Page with the built snippet. The
    snippet sends the Safari tab to Songbook itself, failures included, so there

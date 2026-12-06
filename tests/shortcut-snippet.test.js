@@ -25,6 +25,21 @@ test("the installable Shortcut was built from the published snippet", async () =
 
 // Open URLs lost everything after "#import" on an iPhone, so the snippet moves
 // the tab itself and the Shortcut is this one action.
+// The setup page installs from an iCloud link, which holds a copy of the
+// Shortcut made on an iPhone. It cannot be rebuilt from here, so a changed
+// snippet means sharing a fresh link and recording it.
+test("the iCloud link on the setup page holds the published snippet", async () => {
+  const published = await readFile(new URL(OUTPUT_FILE, ROOT), "utf8");
+  const link = JSON.parse(await readFile(new URL("public/shortcut/icloud-link.json", ROOT), "utf8"));
+  assert.equal(
+    link.snippetSha256,
+    snippetHash(published),
+    "the iCloud link holds an older Shortcut; share a new iCloud link and update public/shortcut/icloud-link.json (see README)"
+  );
+  const page = await readFile(new URL("public/shortcut/index.html", ROOT), "utf8");
+  assert.ok(page.includes(`class="install" href="${link.url}"`), "the install button should use the link in icloud-link.json");
+});
+
 test("the Shortcut only runs the snippet on the shared page", async () => {
   const plist = buildShortcutPlist("completion('<&>');");
   assert.match(plist, /is\.workflow\.actions\.runjavascriptonwebpage/);
