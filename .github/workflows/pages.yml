@@ -24,6 +24,8 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Package the browser extension
+        run: npm run build:clipper
       - name: Upload static app
         uses: actions/upload-pages-artifact@v3
         with:

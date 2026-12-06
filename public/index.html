@@ -20,9 +20,14 @@
             <h1>Songbook</h1>
             <p id="songCount">0 songs</p>
           </div>
-          <button id="newSongButton" class="icon-button" type="button" title="New song" aria-label="New song">
-            <span aria-hidden="true">+</span>
-          </button>
+          <div class="brand-actions">
+            <button id="tourButton" class="icon-button tour-button" type="button" title="Take the tour" aria-label="Take the tour" data-start-tour>
+              <span aria-hidden="true">?</span>
+            </button>
+            <button id="newSongButton" class="icon-button" type="button" title="New song" aria-label="New song">
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
         </div>
 
         <details class="settings-disclosure">
@@ -59,8 +64,8 @@
                 <p id="syncDetails" class="sync-details">Changes stay on this device.</p>
               </div>
               <div class="sync-actions">
-                <button id="syncNowButton" type="button" disabled>Sync</button>
-                <button id="syncSettingsButton" type="button">Settings</button>
+                <button id="syncSettingsButton" class="primary-button" type="button">Set up sync</button>
+                <button id="syncNowButton" type="button" hidden>Sync now</button>
               </div>
               <div class="backup-actions">
                 <button id="exportBackupButton" type="button">Export</button>
@@ -72,7 +77,14 @@
         </details>
 
         <details class="settings-disclosure tuner-disclosure">
-          <summary>Tuner</summary>
+          <summary>
+            <span class="summary-label">
+              <svg class="summary-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+                <path d="M7 2.5v6a3 3 0 0 0 6 0v-6M10 11.5v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              </svg>
+              Tuner
+            </span>
+          </summary>
           <div class="settings-content">
             <p class="tuner-hint">Standard tuning reference pitches, low to high.</p>
             <div id="tunerStrings" class="tuner-strings" role="group" aria-label="Standard tuning reference pitches"></div>
@@ -102,7 +114,9 @@
       <section class="song-panel" aria-label="Selected song">
         <header class="song-header">
           <button id="sidebarToggle" class="icon-button sidebar-toggle" type="button" title="Toggle library" aria-label="Toggle library" aria-controls="appShell" aria-expanded="true">
-            <span aria-hidden="true">&#9776;</span>
+            <svg class="menu-icon" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+              <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+            </svg>
           </button>
           <div class="song-title-group">
             <p id="artistMeta" class="eyebrow">No song selected</p>
@@ -241,43 +255,97 @@
       </div>
     </dialog>
 
-    <dialog id="syncDialog">
-      <form id="syncForm" method="dialog">
+    <dialog id="syncDialog" class="sync-dialog" aria-labelledby="syncDialogTitle">
+      <div class="sync-dialog-body">
         <div class="dialog-header">
-          <h2>Supabase sync</h2>
+          <h2 id="syncDialogTitle">Sync your songbook</h2>
           <button id="closeSyncDialogButton" class="icon-button" type="button" title="Close" aria-label="Close">
             <span aria-hidden="true">x</span>
           </button>
         </div>
 
-        <div class="form-grid">
+        <p id="syncIntro" class="sync-intro">Sign in with your email to keep your songs and playlists on all your devices. There is no password: each time you sign in, Songbook emails you a one-time code.</p>
+
+        <ol id="syncProgress" class="sync-progress" aria-label="Sign-in steps"></ol>
+
+        <form id="syncServerForm" class="sync-step" data-sync-step="server" hidden>
+          <h3>Connect a sync server</h3>
+          <p class="sync-step-help">Songs sync through a free <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a> project. In your project, open <strong>Project Settings → API Keys</strong> and copy the project URL and the publishable key.</p>
           <label>
             <span>Project URL</span>
-            <input id="supabaseUrlInput" type="url" placeholder="https://your-project.supabase.co">
+            <input id="supabaseUrlInput" type="url" placeholder="https://your-project.supabase.co" autocomplete="off">
           </label>
           <label>
             <span>Publishable key</span>
             <input id="supabaseApiKeyInput" type="password" autocomplete="off" placeholder="sb_publishable_... or a legacy anon key">
           </label>
+          <div class="sync-step-actions">
+            <button id="useDefaultServerButton" type="button" hidden>Use Songbook's server</button>
+            <button id="cancelServerButton" type="button" hidden>Cancel</button>
+            <button class="primary-button" type="submit">Save and continue</button>
+          </div>
+        </form>
+
+        <form id="syncEmailForm" class="sync-step" data-sync-step="email" hidden>
+          <h3>Enter your email</h3>
+          <p class="sync-step-help">Use the same email on every device you want your songs on.</p>
           <label>
             <span>Email</span>
-            <input id="syncEmailInput" type="email" autocomplete="email">
+            <input id="syncEmailInput" type="email" autocomplete="email" inputmode="email" required>
           </label>
+          <div class="sync-step-actions">
+            <button id="sendMagicLinkButton" class="primary-button" type="submit">Email me a code</button>
+          </div>
+        </form>
+
+        <form id="syncCodeForm" class="sync-step" data-sync-step="code" hidden>
+          <h3>Enter the code</h3>
+          <p id="syncCodeHelp" class="sync-step-help"></p>
           <label>
             <span>Sign-in code</span>
-            <input id="syncCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code from email">
+            <input id="syncCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" placeholder="123456" required>
           </label>
-        </div>
+          <div class="sync-step-actions">
+            <button id="changeEmailButton" type="button">Use a different email</button>
+            <button id="resendCodeButton" type="button">Send a new code</button>
+            <button id="verifyCodeButton" class="primary-button" type="submit">Sign in</button>
+          </div>
+        </form>
+
+        <section id="syncSignedIn" class="sync-step" data-sync-step="signed-in" hidden>
+          <h3>You're signed in</h3>
+          <p class="sync-step-help">Signed in as <strong id="syncSignedInEmail"></strong>. Songbook syncs when you open it and each time you save a song. To get your songs on another device, open Songbook there and sign in with this email.</p>
+          <div class="sync-step-actions">
+            <button id="signOutButton" type="button">Sign out</button>
+            <button id="dialogSyncNowButton" class="primary-button" type="button">Sync now</button>
+          </div>
+        </section>
 
         <p id="syncDialogStatus" class="dialog-status" role="status" aria-live="polite"></p>
 
-        <div class="dialog-actions">
-          <button id="signOutButton" type="button">Sign out</button>
-          <button id="sendMagicLinkButton" type="button">Send code</button>
-          <button id="verifyCodeButton" type="button">Verify code</button>
-          <button type="submit">Save settings</button>
+        <p class="sync-server-line">
+          <span id="syncServerSummary"></span>
+          <button id="changeServerButton" class="link-button" type="button">Change</button>
+        </p>
+      </div>
+    </dialog>
+
+    <dialog id="tourDialog" class="tour-dialog" aria-labelledby="tourTitle">
+      <div class="tour-body">
+        <div class="tour-top">
+          <p id="tourCount" class="tour-count"></p>
+          <button id="tourSkipButton" class="link-button" type="button">Skip tour</button>
         </div>
-      </form>
+        <h2 id="tourTitle"></h2>
+        <div id="tourBody" class="tour-content"></div>
+        <a id="tourLink" class="tour-link" target="_blank" rel="noopener" hidden></a>
+        <div id="tourDots" class="tour-dots" aria-label="Tour steps"></div>
+        <div class="tour-actions">
+          <button id="tourBackButton" type="button">Back</button>
+          <button id="tourActionButton" class="primary-button" type="button" hidden>Set up sync now</button>
+          <button id="tourNextButton" class="primary-button" type="button">Next</button>
+        </div>
+      </div>
     </dialog>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "node server.js",
     "build:shortcut": "node scripts/build-shortcut.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:clipper": "rm -rf build public/songbook-clipper.zip && mkdir -p build/songbook-clipper && cp -R extension/. build/songbook-clipper/ && rm build/songbook-clipper/shortcut-entry.js && cd build && zip -qr ../public/songbook-clipper.zip songbook-clipper -x '*.DS_Store'"
   },
   "engines": {
     "node": ">=18"

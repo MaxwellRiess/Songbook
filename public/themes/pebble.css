@@ -569,6 +569,7 @@ body .follow-debug-head { box-shadow: none; }
 }
 
 .dialog-actions button[type="submit"],
+.primary-button,
 .playlist-create button,
 .playlist-rename button[type="submit"],
 .import-form button {
@@ -577,6 +578,7 @@ body .follow-debug-head { box-shadow: none; }
   border-color: var(--accent);
 }
 .dialog-actions button[type="submit"]:hover:not(:disabled),
+.primary-button:hover:not(:disabled),
 .playlist-create button:hover:not(:disabled),
 .playlist-rename button[type="submit"]:hover:not(:disabled),
 .import-form button:hover:not(:disabled) {

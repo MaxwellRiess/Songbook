@@ -308,6 +308,12 @@ Manual entry still accepts Ultimate Guitar chord markup such as:
 
 The `extension/` folder contains a Chrome/Edge-compatible Manifest V3 extension that clips a manually loaded Ultimate Guitar or GuitarTuna page into this local app.
 
+For friends, the install guide is at
+[`/clipper/`](https://maxwellriess.github.io/Songbook/clipper/), with a download of
+the extension. The Pages build zips the `extension/` folder into
+`songbook-clipper.zip` with `npm run build:clipper`; the zip is not checked in.
+The toolbar icons in `extension/icons/` are the app icon at 16, 32, 48 and 128 px.
+
 Install it locally:
 
 1. Start the app with `npm start`
@@ -407,14 +413,38 @@ Projects created before November 2025 show a legacy **anon** key instead of a pu
 
 If playlists already existed before playlist sync was added, run the latest `supabase/schema.sql` again. It migrates playlist IDs and playlist song IDs to text columns so older local IDs can sync safely.
 
+### Sharing one server with friends
+
+Put the project URL and publishable key in `public/sync-config.js`. Everyone
+using this copy of Songbook then signs in to that project, and the sign-in
+dialog skips straight to their email. Each person still only sees their own
+songs: Row Level Security in `supabase/schema.sql` ties every row to the
+signed-in user. Someone can still connect their own project from the
+**Use your own** link at the foot of the dialog, and that choice is saved on
+their device ahead of the built-in one.
+
+Two settings in the Supabase project matter once other people sign in:
+
+- **Authentication → Sign In / Providers → Email** must allow new users to sign
+  up, or a friend's first code request fails.
+- Supabase's built-in email sender is rate limited to a handful of emails an
+  hour across the whole project, which a few friends signing in on the same
+  evening can exhaust. Setting up custom SMTP under
+  **Authentication → Emails** lifts the limit.
+
 Use sync:
 
-1. Open Songbook
-2. Click **Sync > Settings**
-3. Paste the project URL and publishable key, then click **Save settings**
-4. Enter your email and click **Send code**
-5. Enter the 6-digit code from the email and click **Verify code**
-6. Click **Sync**
+1. Open **Settings and syncing** in the library and click **Set up sync** (or
+   **Sign in** once a server is connected)
+2. If there is no built-in server, paste the project URL and publishable key and
+   click **Save and continue**
+3. Enter your email and click **Email me a code**
+4. Type the code from the email and click **Sign in**
+
+The dialog shows which step you are on. The email it was sent to is remembered
+for an hour, so leaving to read the email, even if a phone unloads the page,
+comes back to the code box rather than the start. Signing in starts a sync
+straight away, and the app syncs again each time it opens signed in.
 
 Signing in with the code rather than the emailed link means an installed PWA signs in without the link needing to open in the same browser. The link in the same email still works if you open it in the browser running the app.
 
@@ -423,6 +453,15 @@ Sync uploads the whole local library on the first successful sign-in, so the Sup
 The tables use Row Level Security policies so signed-in users can only read and write their own songs and playlists.
 
 The publishable key (like the legacy anon key) is safe to use in the browser when Row Level Security is enabled. Do not paste a secret or service-role key into the app; it bypasses Row Level Security, and the settings dialog rejects it.
+
+## Welcome tour
+
+`public/tour.js` shows a seven-card walkthrough the first time Songbook opens:
+adding songs, the clipper on a computer and on an iPhone, the song controls, the
+tuner and playlists, and signing in to sync. Closing it in any way marks it seen
+on that device. The **?** button at the top of the library and **Show me how** on
+the empty library open it again. It does not open when the visit is a clip
+arriving from the Shortcut.
 
 ## Backup
 

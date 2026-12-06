@@ -89,11 +89,13 @@ pre {
 }
 .note { color: var(--muted); font-size: .92rem; }
 a { color: var(--accent-strong); }
+.back { display: inline-block; margin-bottom: 1.2rem; font-size: .92rem; }
 @media (prefers-color-scheme: dark) { a { color: var(--accent); } }
 </style>
 </head>
 <body>
 <main>
+  <a class="back" href="../">← Back to Songbook</a>
   <h1>Songbook clipper for iPhone</h1>
   <p class="lede">iOS cannot run the browser extension, so the same reader runs inside a Shortcut instead. Set this up once and clipping becomes a share sheet tap.</p>
 
@@ -125,7 +127,7 @@ a { color: var(--accent-strong); }
 
   <h2>Worth knowing</h2>
   <p class="note">The Shortcut has to run from Safari. Other iOS browsers do not offer <em>Run JavaScript on Web Page</em>.</p>
-  <p class="note">A home screen web app keeps its own storage, separate from Safari's. The clip lands in the Safari copy of Songbook, so sign in to Supabase sync there as well and the song will reach your installed copy on its next sync.</p>
+  <p class="note">A home screen web app keeps its own storage, separate from Safari's. The clip lands in the Safari copy of Songbook, so sign in to sync there as well (<strong>Settings and syncing → Set up sync</strong>, with the same email) and the song will reach your installed copy on its next sync.</p>
   <p class="note">Clipping into a local development copy means editing <code>SONGBOOK_URL</code> at the top of the script before pasting it.</p>
 
   <h2>The script</h2>
