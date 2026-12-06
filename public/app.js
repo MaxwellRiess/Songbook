@@ -426,6 +426,19 @@ function bindEvents() {
     await saveSongFromDialog();
   });
 
+  /* iOS can hand a clip from the Shortcut to a Safari tab already showing
+     Songbook. Only the fragment changes then, so the page does not reload and
+     the check on load never sees it. */
+  window.addEventListener("hashchange", async () => {
+    const clipError = consumeClipErrorFromLocation();
+    if (clipError) {
+      toast(`Couldn't clip that page. ${clipError}`, true);
+      return;
+    }
+    const song = await consumeClipImportFromLocation();
+    if (song) window.dispatchEvent(new CustomEvent("songbook:clip-imported", { detail: song }));
+  });
+
   window.addEventListener("songbook:clip-imported", async (event) => {
     const song = normalizeSong(event.detail || {});
     state.songs = await getStoredSongs();
