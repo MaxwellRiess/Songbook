@@ -90,6 +90,21 @@ pre {
 .note { color: var(--muted); font-size: .92rem; }
 a { color: var(--accent-strong); }
 .back { display: inline-block; margin-bottom: 1.2rem; font-size: .92rem; }
+.install {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent);
+  border-radius: 12px;
+  padding: .8rem 1.1rem;
+}
+.install:hover { background: var(--accent-strong); }
+@media (prefers-color-scheme: dark) { .install { color: var(--bg); } }
+details { margin-top: 2.2rem; }
+summary { font-weight: 600; cursor: pointer; }
+details .card { margin: .6rem 0 .2rem; }
 @media (prefers-color-scheme: dark) { a { color: var(--accent); } }
 </style>
 </head>
@@ -97,42 +112,46 @@ a { color: var(--accent-strong); }
 <main>
   <a class="back" href="../">← Back to Songbook</a>
   <h1>Songbook clipper for iPhone</h1>
-  <p class="lede">iOS cannot run the browser extension, so the same reader runs inside a Shortcut instead. Set this up once and clipping becomes a share sheet tap.</p>
+  <p class="lede">iPhones can't run browser extensions, so a Shortcut does the clipping instead. Add it once, and clipping a song is two taps from Safari's Share button.</p>
 
-  <h2>1. Copy the clipper script</h2>
+  <h2>1. Add the Shortcut</h2>
   <div class="card">
-    <button id="copyButton" type="button">Copy the script</button>
-    <p class="status" id="copyStatus">About 22 KB of JavaScript.</p>
+    <a class="install" href="Clip%20to%20Songbook.shortcut">Add “Clip to Songbook”</a>
+    <p class="status">Open this page in <strong>Safari on your iPhone</strong> and tap the button. If Safari asks whether to download the file, tap <strong>Download</strong>, then open it from the downloads arrow in the address bar. Shortcuts opens and shows the Shortcut: tap <strong>Add Shortcut</strong>.</p>
   </div>
 
-  <h2>2. Build the Shortcut</h2>
-  <ol>
-    <li>Open <strong>Shortcuts</strong> and tap <strong>+</strong> to make a new one.</li>
-    <li>Tap <strong>Info</strong> (ⓘ) and turn on <strong>Show in Share Sheet</strong>.</li>
-    <li>Under <strong>Share Sheet Types</strong>, leave <strong>Safari web pages</strong> on and turn everything else off.</li>
-    <li>Add the action <strong>Run JavaScript on Web Page</strong>. Select all of its placeholder text and paste the script over it.</li>
-    <li>Add an <strong>If</strong> action. Set its input to <strong>Dictionary Value</strong> → key <code>error</code> from the JavaScript result, and the condition to <strong>has any value</strong>.</li>
-    <li>Inside the <em>If</em> branch, add <strong>Show Alert</strong> with that same dictionary value.</li>
-    <li>In the <strong>Otherwise</strong> branch, add <strong>Open URLs</strong> with <strong>Dictionary Value</strong> → key <code>url</code>.</li>
-    <li>Name it <strong>Clip to Songbook</strong> and save.</li>
-  </ol>
-
-  <h2>3. Use it</h2>
+  <h2>2. Clip a song</h2>
   <ol>
     <li>Open a song on Ultimate Guitar or GuitarTuna in <strong>Safari</strong> and let it load.</li>
-    <li>Tap <strong>Share</strong>, then <strong>Clip to Songbook</strong>.</li>
-    <li>Allow the script to run when iOS asks. It asks once per site.</li>
-    <li>Songbook opens and shows <em>Clipped song imported</em>.</li>
+    <li>Tap <strong>Share</strong>, then <strong>Clip to Songbook</strong>. You may need to scroll down the share sheet to find it the first time.</li>
+    <li>The first time on each site, iOS asks whether the Shortcut may run on that page. Tap <strong>Allow</strong>.</li>
+    <li>Songbook opens with the song in your library. If the page can't be read, Songbook opens and says why.</li>
   </ol>
 
   <h2>Worth knowing</h2>
-  <p class="note">The Shortcut has to run from Safari. Other iOS browsers do not offer <em>Run JavaScript on Web Page</em>.</p>
+  <p class="note">The Shortcut has to run from Safari. Other iOS browsers don't offer it in their share sheet.</p>
   <p class="note">A home screen web app keeps its own storage, separate from Safari's. The clip lands in the Safari copy of Songbook, so sign in to sync there as well (<strong>Settings and syncing → Set up sync</strong>, with the same email) and the song will reach your installed copy on its next sync.</p>
-  <p class="note">Clipping into a local development copy means editing <code>SONGBOOK_URL</code> at the top of the script before pasting it.</p>
 
-  <h2>The script</h2>
-  <p class="note">Here in full, if you would rather select it by hand.</p>
-  <pre id="scriptText">Loading…</pre>
+  <details>
+    <summary>Build the Shortcut yourself instead</summary>
+    <p class="note">If the button above doesn't work, the Shortcut is only two actions.</p>
+    <ol>
+      <li>Copy the script:
+        <div class="card">
+          <button id="copyButton" type="button">Copy the script</button>
+          <p class="status" id="copyStatus">About 23 KB of JavaScript.</p>
+        </div>
+      </li>
+      <li>Open <strong>Shortcuts</strong> and tap <strong>+</strong> to make a new one.</li>
+      <li>Tap the name at the top, then the <strong>ⓘ</strong> (or the arrow next to the name), and turn on <strong>Show in Share Sheet</strong>. If it offers a list of share sheet types, leave only <strong>Safari web pages</strong> on.</li>
+      <li>Add the action <strong>Run JavaScript on Web Page</strong>. Select all of its placeholder text and paste the script over it.</li>
+      <li>Add the action <strong>Open URLs</strong>. It picks up <em>JavaScript Result</em> from the step above on its own. That's the whole Shortcut: there is no If to set up.</li>
+      <li>Name it <strong>Clip to Songbook</strong> and tap <strong>Done</strong>.</li>
+    </ol>
+    <p class="note">To clip into a local development copy of Songbook, edit <code>SONGBOOK_URL</code> near the end of the script before pasting it.</p>
+    <p class="note">The script in full, if you would rather select it by hand:</p>
+    <pre id="scriptText">Loading…</pre>
+  </details>
 </main>
 <script>
 const SCRIPT_URL = "songbook-clip.js";

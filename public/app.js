@@ -173,21 +173,16 @@ const FONT_SIZE_MAX = 24;
 const TRANSPOSE_MIN = -6;
 const TRANSPOSE_MAX = 6;
 
-await initializeSupabase();
-await loadLibrary();
-await refreshPendingDeleteCount();
+/* A clip arriving in the URL is saved before anything touches the network.
+   Connecting to sync used to come first, and on a phone that check can stall
+   or fail; everything after it waited, so the clip was never imported and the
+   page sat there with #import= still in the address bar. */
+const clipError = consumeClipErrorFromLocation();
 const clippedSong = await consumeClipImportFromLocation();
-let clippedSongSyncFailed = false;
-if (clippedSong) {
-  state.songs = await getStoredSongs();
-  state.selectedId = clippedSong.id;
-  try {
-    await syncSongToSupabase(clippedSong);
-  } catch (error) {
-    clippedSongSyncFailed = true;
-    updateSyncStatus(error.message || "Sync failed");
-  }
-}
+({ config: state.supabaseConfig, source: state.supabaseConfigSource } = readSupabaseConfig());
+await loadLibrary();
+if (clippedSong) state.selectedId = clippedSong.id;
+await refreshPendingDeleteCount();
 restoreSidebarState();
 elements.modeSelect.value = document.documentElement.dataset.mode;
 showColourChoice();
@@ -196,9 +191,10 @@ updateTransposeDisplay();
 updateFontSizeDisplay();
 updateAutoscrollControls();
 render();
-if (clippedSong) {
-  toast(clippedSongSyncFailed ? "Clipped song imported locally. Sync failed." : "Clipped song imported", clippedSongSyncFailed);
-}
+if (clippedSong) toast("Clipped song imported");
+if (clipError) toast(`Couldn't clip that page. ${clipError}`, true);
+// Sync never holds up the library: it connects once the page is usable.
+startSync(clippedSong);
 registerServiceWorker();
 initFollowMode({
   viewer: elements.viewer,
@@ -244,7 +240,7 @@ initChordExplorer({
 initTuner();
 // A song arriving from the clipper is someone already using Songbook, so the
 // welcome tour waits for a plain visit.
-initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong });
+initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong && !clipError });
 
 async function loadLibrary() {
   state.songs = await getStoredSongs();
@@ -422,6 +418,19 @@ function bindEvents() {
   elements.songForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     await saveSongFromDialog();
+  });
+
+  /* iOS can hand a clip from the Shortcut to a Safari tab already showing
+     Songbook. Only the fragment changes then, so the page does not reload and
+     the check on load never sees it. */
+  window.addEventListener("hashchange", async () => {
+    const clipError = consumeClipErrorFromLocation();
+    if (clipError) {
+      toast(`Couldn't clip that page. ${clipError}`, true);
+      return;
+    }
+    const song = await consumeClipImportFromLocation();
+    if (song) window.dispatchEvent(new CustomEvent("songbook:clip-imported", { detail: song }));
   });
 
   window.addEventListener("songbook:clip-imported", async (event) => {
@@ -1222,6 +1231,19 @@ async function tryLoadLegacyServerSongs() {
   }
 }
 
+// A clip that failed on the iPhone still opens Songbook, carrying the reason,
+// so the Shortcut needs no branch of its own to show an error.
+function consumeClipErrorFromLocation() {
+  const match = (window.location.hash || "").match(/^#clip-error=(.*)$/);
+  if (!match) return "";
+  history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  try {
+    return decodeURIComponent(match[1]) || "Clip failed.";
+  } catch {
+    return "Clip failed.";
+  }
+}
+
 async function consumeClipImportFromLocation() {
   const hash = window.location.hash || "";
   const match = hash.match(/^#import=([^&]+)/);
@@ -1245,6 +1267,23 @@ function registerServiceWorker() {
   navigator.serviceWorker.register("sw.js").catch((error) => {
     console.warn("Service worker registration failed", error);
   });
+}
+
+async function startSync(clippedSong) {
+  try {
+    await initializeSupabase();
+  } catch (error) {
+    console.error(error);
+    updateSyncStatus("Sync unavailable");
+    return;
+  }
+  if (!clippedSong) return;
+  try {
+    await syncSongToSupabase(clippedSong);
+  } catch (error) {
+    updateSyncStatus(error.message || "Sync failed");
+    toast("Clipped song saved on this device. Sync failed.", true);
+  }
 }
 
 async function initializeSupabase() {

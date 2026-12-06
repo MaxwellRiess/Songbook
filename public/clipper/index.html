@@ -104,6 +104,21 @@ a { color: var(--accent-strong); }
 .download:hover { background: var(--accent-strong); }
 @media (prefers-color-scheme: dark) { .download { color: var(--bg); } }
 .back { display: inline-block; margin-bottom: 1.2rem; font-size: .92rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--accent);
+  border: 0;
+  border-radius: 12px;
+  padding: .7rem 1.1rem;
+  width: 100%;
+  cursor: pointer;
+  margin-top: .8rem;
+}
+button:hover { background: var(--accent-strong); }
+.assistant h2 { margin-top: 0; }
+.assistant pre { white-space: pre-wrap; max-height: none; margin-top: .6rem; }
 .logo { display: block; width: 56px; height: 56px; margin-bottom: .8rem; }
 </style>
 </head>
@@ -113,6 +128,14 @@ a { color: var(--accent-strong); }
   <img class="logo" src="../icon-192.png" alt="">
   <h1>Install the Songbook Clipper</h1>
   <p class="lede">A small extension for Chrome or Edge on a computer. It clips a song from Ultimate Guitar or GuitarTuna straight into your Songbook. On an iPhone, use the <a href="../shortcut/">Shortcut</a> instead.</p>
+
+  <div class="card assistant">
+    <h2>Using Claude Code or another coding assistant?</h2>
+    <p class="note">It can download the clipper and walk you through the rest. Paste this to it:</p>
+    <pre id="assistantPrompt">Help me set up Songbook. Fetch https://maxwellriess.github.io/Songbook/setup-for-assistants.md and follow the instructions in it.</pre>
+    <button id="copyPromptButton" type="button">Copy the prompt</button>
+    <p class="status" id="copyPromptStatus"></p>
+  </div>
 
   <h2>1. Download it</h2>
   <div class="card">
@@ -141,5 +164,22 @@ a { color: var(--accent-strong); }
   <p class="note">Leave the <strong>Songbook app URL</strong> in the clipper as it is, unless you run your own copy of Songbook.</p>
   <p class="note">If you move or delete the <strong>songbook-clipper</strong> folder, the browser removes the extension. Download and load it again to get it back.</p>
 </main>
+<script>
+const promptText = document.querySelector("#assistantPrompt");
+const promptStatus = document.querySelector("#copyPromptStatus");
+document.querySelector("#copyPromptButton").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(promptText.textContent);
+    promptStatus.textContent = "Copied. Paste it to your assistant.";
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(promptText);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    promptStatus.textContent = "Couldn't reach the clipboard, so the prompt is selected. Copy it from there.";
+  }
+});
+</script>
 </body>
 </html>

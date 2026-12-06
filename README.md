@@ -342,6 +342,21 @@ which reader a page gets is decided in one place rather than once per front end.
 `shortcut-entry.js` sits in the same folder but is not part of the extension; it is
 the tail of the iPhone snippet described below.
 
+### Setting up with a coding assistant
+
+`public/setup-for-assistants.md` is written for Claude Code or another coding
+assistant to follow: it downloads the clipper to a permanent folder, opens the
+browser's extensions page, and tells the person which three things to click. It
+also passes on the iPhone and sync steps, which the person does themselves.
+Friends paste this to their assistant (the clipper page has a copy button):
+
+```text
+Help me set up Songbook. Fetch https://maxwellriess.github.io/Songbook/setup-for-assistants.md and follow the instructions in it.
+```
+
+It tells the assistant not to load the extension through browser flags or
+profile files, so the person always adds it through the browser's own page.
+
 ## Clipping on an iPhone
 
 iOS runs no Chrome extensions, and the other iOS browsers are Safari underneath, so
@@ -349,16 +364,15 @@ the extension cannot be installed there at all. The same readers run inside an i
 Shortcut instead, through the Shortcuts action **Run JavaScript on Web Page**.
 
 The setup page is at
-[`/shortcut/`](https://maxwellriess.github.io/Songbook/shortcut/), which is the
-place to do this from, since the Shortcut needs about 22 KB of JavaScript pasted
-into it and the page has a copy button. In outline:
+[`/shortcut/`](https://maxwellriess.github.io/Songbook/shortcut/). Its main button
+installs a ready-made Shortcut, `public/shortcut/Clip to Songbook.shortcut`, so on
+an iPhone setting up is a tap and **Add Shortcut**.
 
-1. Copy the script from that page
-2. In **Shortcuts**, make a new Shortcut, turn on **Show in Share Sheet** and limit
-   its share sheet types to **Safari web pages**
-3. Add **Run JavaScript on Web Page** and paste the script over its placeholder
-4. Branch on the result: **Show Alert** with its `error` if there is one, otherwise
-   **Open URLs** with its `url`
+The Shortcut is two actions: **Run JavaScript on Web Page** with the snippet, then
+**Open URLs** on its result. The snippet always returns a URL. A clip that fails
+opens Songbook on `#clip-error=` with the reason, and the app shows it, so there
+is no If branch to build. The page keeps the copy button and the two-step manual
+build as a fallback.
 
 Then open a chord page in Safari, tap **Share**, and pick the Shortcut. iOS asks
 once per site before it will run the script.
@@ -384,15 +398,22 @@ Two things follow from Safari being the only way in:
 
 `public/shortcut/songbook-clip.js` is generated, and the setup page serves it. It is
 the extension's readers concatenated with `extension/shortcut-entry.js`, so after
-editing any reader:
+editing any reader, on a Mac:
 
 ```sh
 npm run build:shortcut
 ```
 
+That rebuilds the snippet, then wraps it in the installable Shortcut and signs it
+with macOS's `shortcuts sign --mode anyone`. iOS only imports signed shortcuts,
+and only a Mac can sign one, so the signed file is checked in rather than built
+by the Pages workflow. `clip-to-songbook.sha256` beside it records the snippet it
+was built from.
+
 `tests/shortcut-snippet.test.js` fails if the published snippet has drifted from its
-sources, and runs the built snippet against a stand-in page to check the URL it
-produces decodes back into the song.
+sources or the Shortcut file has drifted from the snippet, and runs the built
+snippet against a stand-in page to check the URL it produces decodes back into the
+song, or carries the error when the page cannot be read.
 
 ## Supabase Sync
 

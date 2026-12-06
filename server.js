@@ -16,7 +16,11 @@ const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml"
+  ".svg": "image/svg+xml",
+  ".md": "text/markdown; charset=utf-8",
+  ".png": "image/png",
+  ".zip": "application/zip",
+  ".shortcut": "application/octet-stream"
 };
 
 const appServer = createServer(async (req, res) => {
@@ -376,7 +380,14 @@ async function readJsonBody(req) {
 async function serveStatic(pathname, res) {
   // GitHub Pages serves a directory as its index.html, so /shortcut/ has to
   // reach the same page here as it does there.
-  const safePath = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
+  let decoded;
+  try {
+    // "Clip to Songbook.shortcut" arrives as Clip%20to%20Songbook.shortcut.
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return sendJson(res, { error: "Not found." }, 404);
+  }
+  const safePath = decoded.endsWith("/") ? `${decoded}index.html` : decoded;
   const target = normalize(join(PUBLIC_DIR, safePath));
 
   if (!target.startsWith(PUBLIC_DIR)) {

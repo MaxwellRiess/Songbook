@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import { buildShortcutSnippet, OUTPUT_FILE } from "../scripts/build-shortcut.js";
+import { buildShortcutPlist, SHORTCUT_SOURCE_HASH_FILE, snippetHash } from "../scripts/build-shortcut-file.js";
 import { decodeClipPayload } from "../public/clip-import.js";
 import { element } from "./fixtures/fake-dom.js";
 
@@ -14,14 +15,31 @@ test("the published snippet matches the sources it is built from", async () => {
   assert.equal(published, await buildShortcutSnippet(ROOT), `${OUTPUT_FILE} is stale; run \`npm run build:shortcut\``);
 });
 
+// The installable Shortcut carries its own copy of the snippet, signed on a Mac,
+// so it is checked by the hash of the snippet it was built from.
+test("the installable Shortcut was built from the published snippet", async () => {
+  const published = await readFile(new URL(OUTPUT_FILE, ROOT), "utf8");
+  const builtFrom = (await readFile(new URL(SHORTCUT_SOURCE_HASH_FILE, ROOT), "utf8")).trim();
+  assert.equal(builtFrom, snippetHash(published), "the Shortcut file is stale; run `npm run build:shortcut` on a Mac");
+});
+
+test("the Shortcut runs the snippet on the shared page and opens what it returns", async () => {
+  const plist = buildShortcutPlist("completion('<&>');");
+  assert.match(plist, /is\.workflow\.actions\.runjavascriptonwebpage/);
+  assert.match(plist, /completion\('&lt;&amp;&gt;'\);/);
+  assert.match(plist, /is\.workflow\.actions\.openurl/);
+  assert.match(plist, /<key>OutputName<\/key><string>JavaScript Result<\/string>/);
+  assert.match(plist, /<string>WFSafariWebPageContentItem<\/string>/);
+  assert.doesNotMatch(plist, /conditional/);
+});
+
 test("hands back an import URL the app decodes into the clipped song", async () => {
-  const result = await runSnippet(guitarTunaDocument());
+  const url = await runSnippet(guitarTunaDocument());
 
-  assert.ok(result.url.startsWith(`${APP_URL}/#import=`), `unexpected URL: ${result.url.slice(0, 80)}`);
-  assert.equal(result.title, "Little Musgrave");
-  assert.equal(result.artist, "James Yorkston");
+  assert.equal(typeof url, "string");
+  assert.ok(url.startsWith(`${APP_URL}/#import=`), `unexpected URL: ${url.slice(0, 80)}`);
 
-  const song = decodeClipPayload(result.url.split("#import=")[1]);
+  const song = decodeClipPayload(url.split("#import=")[1]);
   assert.equal(song.title, "Little Musgrave");
   assert.equal(song.key, "Am");
   assert.equal(song.sourceUrl, "https://guitartuna.com/chords/little-musgrave");
@@ -32,28 +50,28 @@ test("hands back an import URL the app decodes into the clipped song", async () 
 // The app mints the id on the way in, so a payload carrying one would be the
 // snippet deciding something it cannot see the library to decide.
 test("leaves the song id to the app", async () => {
-  const result = await runSnippet(guitarTunaDocument());
-  assert.equal(decodeClipPayload(result.url.split("#import=")[1]).id, undefined);
+  const url = await runSnippet(guitarTunaDocument());
+  assert.equal(decodeClipPayload(url.split("#import=")[1]).id, undefined);
 });
 
-test("reports a page it cannot read instead of opening the app", async () => {
+// The Shortcut is Run JavaScript then Open URLs with no branch, so a failure
+// has to come back as a URL too, carrying the reason for the app to show.
+test("opens the app with the reason when it cannot read the page", async () => {
   const empty = element({ tag: "BODY", children: [] });
   empty.location = { href: "https://guitartuna.com/chords/nothing-here" };
 
-  const result = await runSnippet(empty);
+  const url = await runSnippet(empty);
 
-  assert.equal(result.url, undefined);
-  assert.match(result.error, /No GuitarTuna chord sheet/);
+  assert.match(clipError(url), /No GuitarTuna chord sheet/);
 });
 
 test("says which pages it clips when run somewhere else", async () => {
   const elsewhere = element({ tag: "BODY", children: [] });
   elsewhere.location = { href: "https://example.com/songs/1" };
 
-  const result = await runSnippet(elsewhere);
+  const url = await runSnippet(elsewhere);
 
-  assert.equal(result.url, undefined);
-  assert.match(result.error, /Ultimate Guitar or GuitarTuna/);
+  assert.match(clipError(url), /Ultimate Guitar or GuitarTuna/);
 });
 
 // The extension injects these same readers, where no completion function exists.
@@ -64,6 +82,12 @@ test("defines the readers without clipping when nothing is waiting on a result",
   assert.equal(typeof context.songbookClipper?.extractSong, "function");
   assert.equal(typeof context.songbookUltimateGuitar?.extractSong, "function");
 });
+
+function clipError(url) {
+  const prefix = `${APP_URL}/#clip-error=`;
+  assert.ok(url.startsWith(prefix), `unexpected URL: ${url.slice(0, 80)}`);
+  return decodeURIComponent(url.slice(prefix.length));
+}
 
 async function runSnippet(document) {
   const context = baseContext(document);
