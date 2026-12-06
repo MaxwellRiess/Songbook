@@ -368,17 +368,17 @@ The setup page is at
 installs a ready-made Shortcut, `public/shortcut/Clip to Songbook.shortcut`, so on
 an iPhone setting up is a tap and **Add Shortcut**.
 
-The Shortcut is two actions: **Run JavaScript on Web Page** with the snippet, then
-**Open URLs** on its result. The snippet always returns a URL. A clip that fails
-opens Songbook on `#clip-error/` with the reason, and the app shows it, so there
+The Shortcut is one action: **Run JavaScript on Web Page** with the snippet. The
+snippet sends the Safari tab to Songbook itself, on `#import/<base64url>`. A clip
+that fails goes to `#clip-error/` with the reason, and the app shows it, so there
 is no If branch to build.
 
-The URL never contains `=` or `&`. Shortcuts reads text shaped like a query
-string as a dictionary, and Open URLs then opened only its key, the address up
-to `#import`, without the song. So the song travels as `#import/<base64url>`.
+It used to hand the URL to an **Open URLs** action instead. On an iPhone, Shortcuts
+turned that long text into a link that stopped at `#import`, so Songbook opened
+without the song. Navigating from the page skips Shortcuts' handling of the text.
 The app still accepts the older `#import=` form, and a bare `#import` (a
-Shortcut added before the fix) tells the person to add the Shortcut again. The page keeps the copy button and the two-step manual
-build as a fallback.
+Shortcut added before the fix) tells the person to add the Shortcut again. The
+page keeps the copy button and the manual build as a fallback.
 
 Then open a chord page in Safari, tap **Share**, and pick the Shortcut. iOS asks
 once per site before it will run the script.
