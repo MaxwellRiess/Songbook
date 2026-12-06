@@ -23,18 +23,23 @@ test("the installable Shortcut was built from the published snippet", async () =
   assert.equal(builtFrom, snippetHash(published), "the Shortcut file is stale; run `npm run build:shortcut` on a Mac");
 });
 
-test("the Shortcut runs the snippet on the shared page and opens what it returns", async () => {
+// Open URLs lost everything after "#import" on an iPhone, so the snippet moves
+// the tab itself and the Shortcut is this one action.
+test("the Shortcut only runs the snippet on the shared page", async () => {
   const plist = buildShortcutPlist("completion('<&>');");
   assert.match(plist, /is\.workflow\.actions\.runjavascriptonwebpage/);
   assert.match(plist, /completion\('&lt;&amp;&gt;'\);/);
-  assert.match(plist, /is\.workflow\.actions\.openurl/);
-  assert.match(plist, /<key>OutputName<\/key><string>JavaScript Result<\/string>/);
+  assert.doesNotMatch(plist, /is\.workflow\.actions\.openurl/);
+  assert.equal(plist.match(/WFWorkflowActionIdentifier/g).length, 1);
   assert.match(plist, /<string>WFSafariWebPageContentItem<\/string>/);
   assert.doesNotMatch(plist, /conditional/);
 });
 
-test("hands back an import URL the app decodes into the clipped song", async () => {
-  const url = await runSnippet(guitarTunaDocument());
+test("sends the tab to an import URL the app decodes into the clipped song", async () => {
+  const document = guitarTunaDocument();
+  const url = await runSnippet(document);
+
+  assert.equal(document.location.href, url);
 
   assert.equal(typeof url, "string");
   assert.ok(url.startsWith(`${APP_URL}/#import/`), `unexpected URL: ${url.slice(0, 80)}`);
@@ -65,14 +70,15 @@ test("leaves the song id to the app", async () => {
   assert.equal(decodeClipPayload(url.split("#import/")[1]).id, undefined);
 });
 
-// The Shortcut is Run JavaScript then Open URLs with no branch, so a failure
-// has to come back as a URL too, carrying the reason for the app to show.
+// The Shortcut has no branch, so a failure opens the app too, carrying the
+// reason for the app to show.
 test("opens the app with the reason when it cannot read the page", async () => {
   const empty = element({ tag: "BODY", children: [] });
   empty.location = { href: "https://guitartuna.com/chords/nothing-here" };
 
   const url = await runSnippet(empty);
 
+  assert.equal(empty.location.href, url);
   assert.match(clipError(url), /No GuitarTuna chord sheet/);
 });
 

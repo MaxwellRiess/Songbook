@@ -11,9 +11,10 @@ import { OUTPUT_FILE as SNIPPET_FILE } from "./build-shortcut.js";
 /* Builds the ready-made iPhone Shortcut that the setup page offers to install,
    so nobody has to assemble the actions by hand.
 
-   It is two actions: Run JavaScript on Web Page with the built snippet, then
-   Open URLs on its result. The snippet always hands back a URL, failures
-   included, so there is no branch.
+   It is one action: Run JavaScript on Web Page with the built snippet. The
+   snippet sends the Safari tab to Songbook itself, failures included, so there
+   is no Open URLs step and no branch. (An Open URLs step lost the song: see
+   extension/shortcut-entry.js.)
 
    iOS only imports a shortcut file that Apple has signed, and the only signer
    is the `shortcuts` command on a Mac, so this runs on macOS and the signed
@@ -42,23 +43,9 @@ export function buildShortcutPlist(snippet) {
     })
   });
 
-  const openUrls = dict({
-    WFWorkflowActionIdentifier: string("is.workflow.actions.openurl"),
-    WFWorkflowActionParameters: dict({
-      WFInput: dict({
-        Value: dict({
-          OutputName: string("JavaScript Result"),
-          OutputUUID: string(RUN_JS_UUID),
-          Type: string("ActionOutput")
-        }),
-        WFSerializationType: string("WFTextTokenAttachment")
-      })
-    })
-  });
-
   const workflow = dict({
     WFQuickActionSurfaces: array([]),
-    WFWorkflowActions: array([runJavaScript, openUrls]),
+    WFWorkflowActions: array([runJavaScript]),
     WFWorkflowClientVersion: string("2302.0.4"),
     WFWorkflowHasOutputFallback: bool(false),
     WFWorkflowHasShortcutInputVariables: bool(true),
