@@ -116,8 +116,14 @@ details .card { margin: .6rem 0 .2rem; }
 
   <h2>1. Add the Shortcut</h2>
   <div class="card">
-    <a class="install" href="Clip%20to%20Songbook.shortcut">Add “Clip to Songbook”</a>
-    <p class="status">Open this page in <strong>Safari on your iPhone</strong> and tap the button. If Safari asks whether to download the file, tap <strong>Download</strong>, then open it from the downloads arrow in the address bar. Shortcuts opens and shows the Shortcut: tap <strong>Add Shortcut</strong>.</p>
+    <!-- download makes Safari save the file. Without it, Safari on an iPhone
+         showed the signed file as a page of unreadable text. -->
+    <a class="install" href="Clip%20to%20Songbook.shortcut" download="Clip to Songbook.shortcut">Download “Clip to Songbook”</a>
+    <ol class="status">
+      <li>Open this page in <strong>Safari on your iPhone</strong> and tap the button. When Safari asks, tap <strong>Download</strong>.</li>
+      <li>Tap the downloads arrow at the left of the address bar, then tap <strong>Clip to Songbook</strong>. You can also find it in the <strong>Files</strong> app, under <strong>Downloads</strong>.</li>
+      <li>Shortcuts opens and shows the Shortcut. Tap <strong>Add Shortcut</strong>.</li>
+    </ol>
   </div>
 
   <h2>2. Clip a song</h2>
