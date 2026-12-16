@@ -81,6 +81,14 @@ button:disabled {
   --harmony-width: clamp(340px, 28vw, 420px);
 }
 
+/* Safari before 13.1 has no clamp(), and a custom property that holds one
+   breaks every width that reads it. */
+@supports not (width: clamp(1px, 1px, 1px)) {
+  :root {
+    --harmony-width: 380px;
+  }
+}
+
 .app-shell.harmony-docked .song-panel {
   padding-right: var(--harmony-width);
 }
@@ -133,6 +141,7 @@ h1 {
 }
 
 h2 {
+  font-size: 40px;
   font-size: clamp(28px, 4vw, 48px);
   line-height: 1.03;
 }
@@ -1000,6 +1009,40 @@ dialog {
 }
 
 dialog::backdrop {
+  background: rgba(12, 18, 14, 0.45);
+}
+
+/* Older Safari has no <dialog>, so legacy-support.js registers each one with
+   dialog-polyfill and marks the page with this class. These rules do the work
+   of the browser's own dialog styles and ::backdrop there. */
+.dialog-polyfilled dialog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: auto;
+  display: block;
+}
+
+.dialog-polyfilled dialog:not([open]) {
+  display: none;
+}
+
+.dialog-polyfilled dialog.fixed {
+  position: fixed;
+  top: 50%;
+  transform: translate(0, -50%);
+}
+
+.dialog-polyfilled dialog + .backdrop,
+.dialog-polyfilled ._dialog_overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.dialog-polyfilled dialog + .backdrop {
   background: rgba(12, 18, 14, 0.45);
 }
 

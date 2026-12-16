@@ -24,13 +24,23 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install build tools
+        run: npm ci
       - name: Package the browser extension
         run: npm run build:clipper
+      # After the clipper, so its zip in public/ is copied into dist/.
+      - name: Build the site
+        run: npm run build
       - name: Upload static app
         uses: actions/upload-pages-artifact@v3
         with:
           name: songbook-pages
-          path: public
+          path: dist
 
   deploy:
     needs: build

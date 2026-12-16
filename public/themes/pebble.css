@@ -182,6 +182,7 @@ label span,.stepper-caption {
   align-items:flex-start
 }
 .song-title-group h2 {
+  font-size:40px;
   font-size:clamp(30px,3.4vw,46px);
   font-weight:500;
   letter-spacing:-.035em;

@@ -10,7 +10,42 @@ npm start
 
 Open `http://127.0.0.1:3000`.
 
-The app also runs as a static PWA from the `public/` folder, which is what GitHub Pages uses.
+`npm start` builds the site once, then serves it. While you work, use
+
+```sh
+npm run dev
+```
+
+which rebuilds on every change in `public/` and serves the result.
+
+The app also runs as a static PWA from the built `dist/` folder, which is what GitHub Pages uses.
+
+## Build and older devices
+
+`public/` is the source. `npm run build` (`scripts/build.js`) writes the site into
+`dist/`, which is not checked in:
+
+- `app.js` becomes one bundle with every module it imports, the Supabase client
+  and `legacy-support.js` included. Supabase comes from npm, pinned in
+  `package.json`, not from a CDN.
+- `appearance.js`, `sw.js` and the stylesheets are rewritten in place.
+- Everything else is copied as it is.
+
+The output runs on Safari 12, the newest an iPad Mini 2 can install (iOS
+12.5.8). Chrome on iOS uses Safari's engine, so the same limit applies there.
+One line of syntax that Safari 12 can't read stops the whole app, so the build
+rewrites newer syntax such as `?.` and `??`. `public/legacy-support.js` fills in
+missing features: `<dialog>` (through `dialog-polyfill`), flexbox `gap`,
+`replaceChildren`, `matchAll`, `Blob.text`, `crypto.randomUUID` and the
+clipboard. Each one checks first, so a current browser runs none of them.
+
+When adding code, keep these in mind:
+
+- Don't use top-level `await`. No build step can rewrite it for Safari 12.
+- Check the browser support of any new browser feature. If Safari 12 lacks it,
+  test for it before using it, or add a fallback to `legacy-support.js`.
+- Regex lookbehind (`(?<=` and `(?<!`) can't be rewritten either.
+- Follow mode's speech engine needs a current browser and won't run on iOS 12.
 
 ## Appearance
 
@@ -268,13 +303,14 @@ substitutions](https://viva.pressbooks.pub/openmusictheory/chapter/substitutions
 
 ## GitHub Pages
 
-This app is ready to host as a static GitHub Pages site from the `public/` folder.
+This app is ready to host as a static GitHub Pages site. The Pages workflow
+runs `npm run build` and publishes `dist/`.
 
 Recommended Pages settings:
 
 1. Push this repository to GitHub
 2. In GitHub, open **Settings > Pages**
-3. Set **Source** to GitHub Actions, or publish the `public/` folder from a Pages workflow
+3. Set **Source** to GitHub Actions
 4. Add your final Pages URL to Supabase Auth redirect URLs
 
 For this repository, the expected project Pages URL is:

@@ -5,3 +5,4 @@ data/songs.json
 .claude/
 public/songbook-clipper.zip
 build/
+dist/
