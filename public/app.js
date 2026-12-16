@@ -1,3 +1,6 @@
+// First, so older browsers have every feature in place before the rest loads.
+import "./legacy-support.js";
+import { createClient } from "@supabase/supabase-js";
 import { createLibraryBackup, mergeBackupPlaylists, mergeBackupSongs, parseLibraryBackup } from "./backup.js";
 import {
   deleteStoredPlaylist,
@@ -173,74 +176,81 @@ const FONT_SIZE_MAX = 24;
 const TRANSPOSE_MIN = -6;
 const TRANSPOSE_MAX = 6;
 
-/* A clip arriving in the URL is saved before anything touches the network.
-   Connecting to sync used to come first, and on a phone that check can stall
-   or fail; everything after it waited, so the clip was never imported and the
-   page sat there with #import= still in the address bar. */
-const clipError = consumeClipErrorFromLocation();
-const clippedSong = await consumeClipImportFromLocation();
-({ config: state.supabaseConfig, source: state.supabaseConfigSource } = readSupabaseConfig());
-await loadLibrary();
-if (clippedSong) state.selectedId = clippedSong.id;
-await refreshPendingDeleteCount();
-restoreSidebarState();
-elements.modeSelect.value = document.documentElement.dataset.mode;
-showColourChoice();
-bindEvents();
-updateTransposeDisplay();
-updateFontSizeDisplay();
-updateAutoscrollControls();
-render();
-if (clippedSong) toast("Clipped song imported");
-if (clipError) toast(`Couldn't clip that page. ${clipError}`, true);
-// Sync never holds up the library: it connects once the page is usable.
-startSync(clippedSong);
-registerServiceWorker();
-initFollowMode({
-  viewer: elements.viewer,
-  getSelectedSong,
-  onBeforeStart: stopAutoscroll
-});
-initChordPopover(elements.viewer, {
-  getContext: token => ({
-    prevChord: neighbourChord(token, -1),
-    nextChord: neighbourChord(token, 1),
-    key: state.songKey
-  }),
-  /* The panel can be opened from the sheet, from its own close button or from
-     the header, so the header button follows the panel rather than tracking
-     its own idea of whether it is open. */
-  onPanelChange: (open) => {
-    elements.harmonyPanelButton.setAttribute("aria-pressed", String(open));
-    elements.harmonyPanelButton.setAttribute("aria-label", open ? "Hide the harmony panel" : "Show the harmony panel");
-  },
-  onReplace: (token, alternative) => {
-    const song = getSelectedSong();
-    if (!song) return;
-    const id = Number(token.dataset.chordId);
-    const draft = reharmonizationDrafts.forSong(song);
-    if (alternative === null) draft.delete(id);
-    else draft.set(id, transposeChord(alternative, -state.transpose));
-    stopAutoscroll();
-    const scroll = elements.viewer.scrollTop;
-    // The panel is put back on the same chord, so trying a few colours in a row
-    // does not mean reopening it each time.
-    const panel = chordPanelState();
-    renderSheet(song);
-    elements.viewer.scrollTop = scroll;
-    restoreChordPanel(panel);
-    const replacement = [...elements.viewer.querySelectorAll(`[data-chord-id="${id}"]`)].find(item => item.getClientRects().length);
-    replacement?.focus({ preventScroll: true });
-    toast(alternative === null ? "Original chord restored" : `Trying ${alternative} in this position. Original song unchanged.`);
-  }
-});
-initChordExplorer({
-  getSongChords: () => collectSongChords(getDraftSong(), state.transpose)
-});
-initTuner();
-// A song arriving from the clipper is someone already using Songbook, so the
-// welcome tour waits for a plain visit.
-initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong && !clipError });
+/* Start-up is a function rather than top-level await, which Safari only
+   understood from iOS 15. Nothing below this point runs at the top level, so
+   the order is the same as before. */
+start();
+
+async function start() {
+  /* A clip arriving in the URL is saved before anything touches the network.
+     Connecting to sync used to come first, and on a phone that check can stall
+     or fail; everything after it waited, so the clip was never imported and the
+     page sat there with #import= still in the address bar. */
+  const clipError = consumeClipErrorFromLocation();
+  const clippedSong = await consumeClipImportFromLocation();
+  ({ config: state.supabaseConfig, source: state.supabaseConfigSource } = readSupabaseConfig());
+  await loadLibrary();
+  if (clippedSong) state.selectedId = clippedSong.id;
+  await refreshPendingDeleteCount();
+  restoreSidebarState();
+  elements.modeSelect.value = document.documentElement.dataset.mode;
+  showColourChoice();
+  bindEvents();
+  updateTransposeDisplay();
+  updateFontSizeDisplay();
+  updateAutoscrollControls();
+  render();
+  if (clippedSong) toast("Clipped song imported");
+  if (clipError) toast(`Couldn't clip that page. ${clipError}`, true);
+  // Sync never holds up the library: it connects once the page is usable.
+  startSync(clippedSong);
+  registerServiceWorker();
+  initFollowMode({
+    viewer: elements.viewer,
+    getSelectedSong,
+    onBeforeStart: stopAutoscroll
+  });
+  initChordPopover(elements.viewer, {
+    getContext: token => ({
+      prevChord: neighbourChord(token, -1),
+      nextChord: neighbourChord(token, 1),
+      key: state.songKey
+    }),
+    /* The panel can be opened from the sheet, from its own close button or from
+       the header, so the header button follows the panel rather than tracking
+       its own idea of whether it is open. */
+    onPanelChange: (open) => {
+      elements.harmonyPanelButton.setAttribute("aria-pressed", String(open));
+      elements.harmonyPanelButton.setAttribute("aria-label", open ? "Hide the harmony panel" : "Show the harmony panel");
+    },
+    onReplace: (token, alternative) => {
+      const song = getSelectedSong();
+      if (!song) return;
+      const id = Number(token.dataset.chordId);
+      const draft = reharmonizationDrafts.forSong(song);
+      if (alternative === null) draft.delete(id);
+      else draft.set(id, transposeChord(alternative, -state.transpose));
+      stopAutoscroll();
+      const scroll = elements.viewer.scrollTop;
+      // The panel is put back on the same chord, so trying a few colours in a row
+      // does not mean reopening it each time.
+      const panel = chordPanelState();
+      renderSheet(song);
+      elements.viewer.scrollTop = scroll;
+      restoreChordPanel(panel);
+      const replacement = [...elements.viewer.querySelectorAll(`[data-chord-id="${id}"]`)].find(item => item.getClientRects().length);
+      replacement?.focus({ preventScroll: true });
+      toast(alternative === null ? "Original chord restored" : `Trying ${alternative} in this position. Original song unchanged.`);
+    }
+  });
+  initChordExplorer({
+    getSongChords: () => collectSongChords(getDraftSong(), state.transpose)
+  });
+  initTuner();
+  // A song arriving from the clipper is someone already using Songbook, so the
+  // welcome tour waits for a plain visit.
+  initTour({ onSetUpSync: openSyncDialog, autoStart: !clippedSong && !clipError });
+}
 
 async function loadLibrary() {
   state.songs = await getStoredSongs();
@@ -1317,12 +1327,7 @@ async function connectSupabase(config, source) {
   state.supabaseClient = null;
   state.supabaseUser = null;
 
-  if (!window.supabase?.createClient) {
-    updateSyncStatus("Sync unavailable offline");
-    return { error: new Error("The sync library did not load. Check your connection and reload.") };
-  }
-
-  const client = window.supabase.createClient(config.url, config.apiKey);
+  const client = createClient(config.url, config.apiKey);
   state.supabaseClient = client;
   const { data, error } = await client.auth.getSession();
   if (error) return { error };
@@ -2198,8 +2203,18 @@ function toast(message, isError = false) {
    is hidden behind an open dialog. Moving it inside the dialog puts it in the
    same layer. It stays position:fixed, so the corner placement is unchanged. */
 function moveToastAboveOpenDialog() {
-  const host = document.querySelector("dialog:modal") || document.body;
+  const host = openModalDialog() || document.body;
   if (elements.toast.parentElement !== host) host.append(elements.toast);
+}
+
+// Older Safari has no :modal and throws on it. Its polyfilled dialogs sit
+// above the page by z-index, and an open one still works as the host.
+function openModalDialog() {
+  try {
+    return document.querySelector("dialog:modal");
+  } catch {
+    return document.querySelector("dialog[open]");
+  }
 }
 
 // Dialog messages persist until the next step, unlike the toast which times out.

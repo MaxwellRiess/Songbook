@@ -125,7 +125,8 @@ export function initChordPopover(root, options = {}) {
     }
   });
 
-  document.addEventListener("pointerdown", (event) => {
+  // Safari before iOS 13 has no pointer events; a touch does the same job there.
+  document.addEventListener(window.PointerEvent ? "pointerdown" : "touchstart", (event) => {
     if (!ui || ui.root.hidden) return;
     if (ui.root.contains(event.target)) return;
     if (event.target.closest?.(".chord-token")) return;

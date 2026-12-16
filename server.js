@@ -9,7 +9,9 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
 const DATA_FILE = join(__dirname, "data", "songs.json");
-const PUBLIC_DIR = join(__dirname, "public");
+// The built site (npm run build), not public/ itself: app.js there imports
+// packages that only the build step can resolve.
+const PUBLIC_DIR = join(__dirname, "dist");
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
